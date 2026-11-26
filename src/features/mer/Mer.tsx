@@ -16,7 +16,15 @@ import { VYNAMN, type Vy } from '../../ui/vy';
 const GRUPPER: readonly { readonly rubrik: string; readonly vyer: readonly Vy[] }[] = [
   {
     rubrik: 'Löpande',
-    vyer: ['moms', 'fakturor', 'rapporter', 'bank', 'utland', 'representation'],
+    vyer: [
+      'forsaljning',
+      'moms',
+      'fakturor',
+      'rapporter',
+      'bank',
+      'utland',
+      'representation',
+    ],
   },
   {
     rubrik: 'Bokslut',

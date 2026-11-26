@@ -22,6 +22,7 @@ export const VYER = [
   'representation',
   'bank',
   'fakturor',
+  'forsaljning',
   'rapporter',
   /*
    * Each of these is one short screen under Mer. The settings were one page
@@ -55,6 +56,7 @@ export const VYNAMN: Record<Vy, string> = {
   representation: 'Representation',
   bank: 'Stäm av kontoutdrag',
   fakturor: 'Fakturor',
+  forsaljning: 'Skapa faktura eller kvitto',
   bokfor: 'Bokför',
   moms: 'Moms',
   rapporter: 'Rapporter',

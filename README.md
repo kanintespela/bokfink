@@ -19,6 +19,7 @@ Bokfink är en app för den som har enskild firma, eller är kassör i en ideell
 
 - **Bokför på några sekunder.** Sök eller svara på ett par frågor, skriv beloppet, klart. Kvittot fotograferar du direkt, och appen föreslår belopp, moms och datum ur bilden.
 - **Räknar fram momsdeklarationen** ruta för ruta, och sparar den som en fil du laddar upp hos Skatteverket.
+- **Skapar fakturor och kvitton** som PDF att dela till mejlen, och bokför dem när pengarna kommer.
 - **Gör bokslutet:** avskrivningar, obetalda fakturor och bidrag vid årsskiftet och förenklat årsbokslut. För firman också underlaget till NE-bilagan, för föreningen bokslutet enligt BFNAR 2010:1.
 - **Visar läget:** resultat, pengar på kontot och moms att betala, med rapporter och diagram.
 - **Låser inte in dig.** Bokföringen går att läsa in från och spara till SIE-filer, som andra bokföringsprogram och redovisningsbyråer använder. Säkerhetskopian är en fil du själv bestämmer över.
@@ -38,7 +39,7 @@ För en förening finns: föreningens egen kontoplan, frågor anpassade för med
 Det här finns **inte** ännu:
 
 - **Firma utan moms.** En enskild firma räknas alltid som momsregistrerad, så den som är momsbefriad får fel bokföring. (En förening kan välja.)
-- **Fakturor.** Appen bokför fakturor men skapar dem inte.
+- **Offerter, betalningspåminnelser och egen logotyp.** Fakturor, kvitton och kreditfakturor går att skapa; appen skickar inget själv, utan du delar PDF:en till mejlen.
 - **Att börja med ett tidigare år** utan en SIE-fil från ett annat program.
 - **Löner och anställda.** Aktiebolag, handelsbolag, föreningar som måste upprätta årsredovisning och flera användare på samma bok ligger utanför det appen är tänkt för.
 
@@ -123,8 +124,9 @@ Status: ⬜ ej påbörjad · 🟡 pågår · ✅ klar · ⏸️ nedprioriterad
 ### Fakturering
 | | Funktion |
 |---|---|
-| ⏸️ | Fakturor, offerter och betalningspåminnelser som PDF, skapade lokalt |
-| ⏸️ | Distribution via enhetens delningsmeny (e-post, Meddelanden, Filer) |
+| ✅ | Fakturor, kvitton och kreditfakturor till kunder som PDF, skapade lokalt, för firma och förening, med och utan moms |
+| ✅ | Distribution via enhetens delningsmeny (e-post, Meddelanden, Filer) |
+| ⏸️ | Offerter, betalningspåminnelser och egen logotyp |
 | 🟡 | Obetalda fakturor under faktureringsmetoden: bokförs som kundfordran eller leverantörsskuld och betalas (helt eller delvis) under Mer, Fakturor. Inget kundregister, ingen förfallobevakning |
 
 ### Rapporter och export

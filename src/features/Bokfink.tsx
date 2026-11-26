@@ -238,6 +238,19 @@ import { BokforUtgift } from './bokfor/BokforUtgift';
 import { Kvitton, type Assistentstatus, type Kvittobild } from './underlag/Kvitton';
 import { Bankimport } from './bank/Bankimport';
 import { Fakturasida } from './fakturor/Fakturasida';
+import { Forsaljningssida } from './forsaljning/Forsaljningssida';
+import {
+  bokforBetalning,
+  krediteraForsaljning,
+  sparaAvsandare,
+  utfardaForsaljning,
+  type Forsaljningsval,
+} from '../data/forsaljning';
+import type { Avsandare, Forsaljning } from '../domain/faktura/faktura';
+import { fakturafilnamn, skrivFakturaPdf } from '../domain/faktura/fakturaPdf';
+import { lagen } from '../domain/faktura/status';
+import { fakturakonto } from '../domain/beslutstrad/beslutstrad';
+import { betalsattsnamnFor } from '../domain/beslutstrad/tradval';
 import { registreraBetalning } from '../data/fakturor';
 import { oppnaFakturor } from '../domain/verifikat/reskontra';
 import { lasKontoutdrag, type Banktransaktion } from '../domain/bank/kontoutdrag';
@@ -294,6 +307,9 @@ interface Laddat {
   /** Undefined when no backup has ever been taken on this device. */
   readonly dagarSedanBackup: number | undefined;
   readonly projekt: readonly Projekt[];
+  readonly forsaljningar: readonly Forsaljning[];
+  readonly avsandare: Avsandare | undefined;
+  readonly boknamn: string;
   readonly anlaggningar: readonly Anlaggningstillgang[];
   /** Purchases booked on asset accounts this year that the register does not hold. */
   readonly anlaggningskop: readonly Anlaggningskop[];
@@ -536,6 +552,9 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
       dagarSedanBackup:
         backupSenast === undefined ? undefined : dagarMellan(datum(backupSenast), idag),
       projekt: [...tillstand.projekt.values()],
+      forsaljningar: [...tillstand.forsaljningar.values()],
+      avsandare: tillstand.avsandare,
+      boknamn: (await db.getMeta<string>(BOK_NAMN_NYCKEL)) ?? '',
       anlaggningar: [...tillstand.anlaggningar.values()],
       // Asked about the year that is open, so that books imported with their
       // history do not come with a question for every machine ever bought.
@@ -835,6 +854,27 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
   }
 
   const idag = systemklocka().idag();
+  const forsaljningslagen = lagen(
+    laddat.forsaljningar,
+    laddat.allaVerifikat,
+    laddat.profil,
+  );
+  const forsaljningsval: Forsaljningsval = {
+    serie: verifikatserie(laddat.serie),
+    profil: laddat.profil,
+    underlagsfil: async (post, betald) => {
+      const data = await skrivFakturaPdf(post, betald);
+      return {
+        sha256: await hashaFil(data),
+        mime: 'application/pdf',
+        filnamn: fakturafilnamn(post),
+        data,
+      };
+    },
+  };
+  const obetaldaKundfakturor = laddat.forsaljningar.filter(
+    (post) => forsaljningslagen.get(post.id)?.status === 'obetald',
+  );
   const projektPerId = new Map(laddat.projekt.map((post) => [post.id, post]));
   const valtBild = bilder.find((kandidat) => kandidat.underlag.id === valtKvitto);
 
@@ -1098,6 +1138,13 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
             }
             visaMoms={laddat.momsregistrerad}
             fakturor={vantandeFakturor(laddat.kvitton, idag)}
+            kundfakturor={{
+              obetalda: obetaldaKundfakturor.length,
+              forfallna: obetaldaKundfakturor.filter(
+                (post) => post.forfallodag !== undefined && post.forfallodag < idag,
+              ).length,
+            }}
+            onKundfakturor={() => setVy('forsaljning')}
             anlaggningskop={laddat.anlaggningskop.length}
             onAnlaggningar={() => setVy('anlaggning')}
             lagring={lagring}
@@ -1255,6 +1302,65 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
               );
               setLaddat(await hamta());
               return `Betalningen bokfördes som ${beteckning(betalning)}.`;
+            }}
+          />
+        )}
+
+        {vy === 'forsaljning' && (
+          <Forsaljningssida
+            profil={laddat.profil}
+            momsregistrerad={laddat.momsregistrerad}
+            metod={laddat.metod}
+            idag={idag}
+            serie={verifikatserie(laddat.serie)}
+            avsandare={laddat.avsandare}
+            forslag={{ namn: laddat.boknamn, orgnr: laddat.organisationsnummer }}
+            forsaljningar={laddat.forsaljningar}
+            lagen={forsaljningslagen}
+            lov={allaLov(beslutstradFor(laddat.profil, laddat.bransch)).filter(
+              (lov) => lov.riktning === 'inkomst' && fakturakonto(lov) !== undefined,
+            )}
+            betalkonton={[
+              kontonummer('1930'),
+              kontonummer('1910'),
+              ...(laddat.profil === 'forening' ? [] : [kontonummer('2013')]),
+            ].map((konto) => ({
+              konto,
+              namn: betalsattsnamnFor(laddat.profil).get(konto) ?? konto,
+            }))}
+            onTillbaka={() => setVy('mer')}
+            onSparaAvsandare={async (avsandare) => {
+              await sparaAvsandare(db, await skrivkontext(db), avsandare);
+              setLaddat(await hamta());
+            }}
+            onUtfarda={async (ny, betalkonto) => {
+              const utfardat = await utfardaForsaljning(db, await skrivkontext(db), ny, {
+                ...forsaljningsval,
+                metod: laddat.metod,
+                betalkonto,
+              });
+              setLaddat(await hamta());
+              return utfardat;
+            }}
+            onKreditera={async (id) => {
+              const utfardat = await krediteraForsaljning(
+                db,
+                await skrivkontext(db),
+                { id, datum: idag, meddelande: '' },
+                forsaljningsval,
+              );
+              setLaddat(await hamta());
+              return utfardat;
+            }}
+            onBetala={async (id, uppgifter) => {
+              const verifikat = await bokforBetalning(
+                db,
+                await skrivkontext(db),
+                { id, ...uppgifter },
+                forsaljningsval,
+              );
+              setLaddat(await hamta());
+              return `Bokfört som ${beteckning(verifikat)}.`;
             }}
           />
         )}

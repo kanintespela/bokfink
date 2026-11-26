@@ -47,6 +47,9 @@ interface Props {
   readonly fakturor: readonly VantandeFaktura[];
   /** Purchases booked as assets this year that are not in the register. */
   readonly anlaggningskop: number;
+  /** The book's own invoices that no payment has been booked for. */
+  readonly kundfakturor: { readonly obetalda: number; readonly forfallna: number };
+  readonly onKundfakturor: () => void;
   readonly onAnlaggningar: () => void;
   /**
    * Saves or shares a backup and records it - right where the warning is.
@@ -91,6 +94,8 @@ export function AttGoraSida({
   visaMoms,
   fakturor,
   anlaggningskop,
+  kundfakturor,
+  onKundfakturor,
   onAnlaggningar,
   onSnabbBackup,
   lagring,
@@ -187,6 +192,30 @@ export function AttGoraSida({
 
       {fakturor[0] !== undefined && (
         <Fakturakort idag={idag} vantande={fakturor} onKvitton={onKvitton} />
+      )}
+
+      {kundfakturor.obetalda > 0 && (
+        <button
+          type="button"
+          className="kort listrad"
+          data-testid="kundfakturor-vantar"
+          onClick={onKundfakturor}
+        >
+          <span className="listrad__text">
+            <strong>
+              {kundfakturor.obetalda === 1
+                ? 'En faktura till en kund är obetald'
+                : `${kundfakturor.obetalda} fakturor till kunder är obetalda`}
+            </strong>
+            {kundfakturor.forfallna > 0 && (
+              <span className="listrad__sekundar">
+                {kundfakturor.forfallna === 1
+                  ? 'En har förfallit.'
+                  : `${kundfakturor.forfallna} har förfallit.`}
+              </span>
+            )}
+          </span>
+        </button>
       )}
 
       {anlaggningskop > 0 && (
@@ -328,6 +357,7 @@ export function AttGoraSida({
         kvitton === 0 &&
         momsdeklarationer.length === 0 &&
         fakturor.length === 0 &&
+        kundfakturor.obetalda === 0 &&
         !backupGammal && (
           <p className="tomt" data-testid="inget-att-gora">
             Ingenting väntar just nu.

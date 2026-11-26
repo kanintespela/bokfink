@@ -350,14 +350,17 @@ Detta är gränsen för när appen får användas skarpt.
 
 > **Milstolpe M1 — skarp användning.** Efter Etapp 5 kan den nuvarande appen sägas upp.
 
-### Etapp 6 — Kunder, projekt och fakturering · L · ⏸️ nedprioriterad
+### Etapp 6 — Kunder, projekt och fakturering · L · 🟡 delvis
 
-**Nedprioriterad efter beslut M.** Fakturering behövs sällan eller aldrig i verksamheten, så hela etappen — kund- och projektregister, fakturor, kundreskontra — väger inte sin egen omfattning just nu. Byggs om förutsättningarna ändras. Se [öppna beslut](#9-öppna-beslut).
+Nedprioriterad efter beslut M, och återupptagen för fakturor och kvitton genom beslut AF.
+
+- ✅ **Fakturor, kvitton och kreditfakturor (2026-11-26).** Skapas under Mer, för båda profilerna, med och utan moms, och delas som PDF. Ett dokument ändras aldrig; fel rättas med en kreditfaktura på hela beloppet. Om det är betalt avgörs av bokföringen: verifikatet pekar på dokumentet (`faktura`), så en annullerad betalning gör fakturan obetald igen. Kvitto bokförs när det skapas, faktura direkt som kundfordran med faktureringsmetoden och annars när betalningen registreras. PDF:en sparas som verifikatets underlag och följer därmed med i arkivpaketet. Avsändaruppgifterna ligger i händelseloggen och synkas. **Avgränsning:** ingen offert, påminnelse eller logotyp, ingen delbetalning med kontantmetoden, kreditering bara av hela dokumentet, pris anges utan moms, ingen omvänd betalningsskyldighet eller försäljning till utlandet. En faktura som inte är bokförd finns i säkerhetskopian men inte i arkivpaketet eller SIE-filen. **Att kontrollera:** uppgiftskraven bygger på Skatteverkets sida ”Momslagens regler om fakturering”; lagtexten i 17 kap. mervärdesskattelagen (2023:200) är inte läst ordagrant.
+
+Återstår av etappen:
 
 - Kund-, projekt- och artikelregister med timtaxor
 - Tidregistrering per projekt som blir fakturaunderlag
-- Fakturor, offerter och betalningspåminnelser som PDF, med eget utseende och logotyp
-- Distribution via delningsmenyn
+- Offerter och betalningspåminnelser som PDF, eget utseende och logotyp
 - Kundreskontra: obetalda fakturor, förfallobevakning, delbetalningar, dröjsmålsränta
 - Automatisk bokföring av faktura och betalning enligt vald redovisningsmetod
 - Leverantörsreskontra för obetalda leverantörsfakturor
@@ -516,7 +519,7 @@ Punkter som saknades i den ursprungliga kravlistan men som behövs för att appe
 
 ## 9. Öppna beslut
 
-Tjugofyra frågor är besvarade och har arbetats in i planen. De kvarstående kan vänta.
+De besvarade frågorna har arbetats in i planen. De kvarstående kan vänta.
 
 ### Besvarade
 
@@ -552,6 +555,7 @@ Tjugofyra frågor är besvarade och har arbetats in i planen. De kvarstående ka
 | AC | Flera böcker på samma synkserver (2026-11-12) | **Ja. Varje rad på servern bär sin bok, och servern lämnar bara ut den efterfrågade bokens rader.** De befintliga raderna hör till den första boken | En server per bok var det enda säkra, och inget i appen hindrade misstaget. Regeln ligger på servern, så en app från före ändringen får ingenting i stället för allt. Delning av en bok med en annan person: se beslut AD |
 | AD | Delning av en bok med en revisor (2026-11-14) | **Genom export, inte genom synken.** Revisorn får SIE-fil, rapporter och arkivpaket | Revisorn behöver bara läsa, och läser i sitt eget program. Synkservern nås bara inom ägarens Tailscale-nät, och att släppa in en utomstående eller öppna servern mot internet är ett beslut om var räkenskapsinformationen exponeras. Behörighet per bok väntar tills någon ska bokföra tillsammans med ägaren |
 | AE | Kvittovakten i flera böcker (2026-11-17) | **Vakten läser kvitton i alla böcker på servern, var och en som sin bok. Den följer inte vilken bok som är öppen.** Bokens slag, redovisningsmetod och momsregistrering läses ur bokens beskrivning på servern. Firmans namn, en egen startdag och om boken ska vaktas alls anges per bok i `kvittovakt.json`. **Kvittoassistenten i Claude-appen väljer bok per kvitto** med `--bok`, efter vem som står som köpare, och frågar när det inte framgår; förslaget ägaren säger ja till namnger boken | Ett kvitto som fotas hamnar redan i den bok som var öppen, så boken är avgjord innan vakten ser det. Att följa den öppna boken skulle kräva att appen berättar för servern vad som är öppet, och det är olika på telefonen och datorn. Beskrivningen är den som varje ny enhet redan litar på, och en inställning i en fil på servern kunde säga emot den. En bok som inte säger vad den är läses inte som en firmas, och en momsregistrerad förening hoppas över med ett besked (hård regel 11) |
+| AF | Fakturor och kvitton till kunder (2026-11-26) | **Ja, för båda profilerna. PDF:en delas genom enhetens delningsmeny, och löpnumren är en serie per enhet** | Ersätter beslut M för fakturor och kvitton. En webbapp kan inte både bifoga en fil och fylla i mottagaren, och att låta servern mejla skulle kräva ett mejlkonto där och ett undantag från hård regel 7. Serien följer enhetens verifikatserie, så två enheter utan kontakt aldrig delar ut samma nummer |
 
 ### Kvarstående
 
