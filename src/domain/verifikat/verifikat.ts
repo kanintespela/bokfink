@@ -46,6 +46,12 @@ export interface Verifikatutkast {
    */
   readonly betalar?: Uuid;
   /**
+   * The invoice, receipt or credit note of the book's own that this books or
+   * is paid for (src/domain/faktura). Whether that document is paid is read
+   * from here, so it follows an annullering without being rewritten.
+   */
+  readonly faktura?: Uuid;
+  /**
    * The template this came from, when one did.
    *
    * Kept so the suggestion ranking can count how often each template is
@@ -88,6 +94,8 @@ export interface BokfortVerifikat {
   readonly annullerar?: Uuid;
   /** The invoice this pays, when it does. See {@link Verifikatutkast.betalar}. */
   readonly betalar?: Uuid;
+  /** The sale document this belongs to. See {@link Verifikatutkast.faktura}. */
+  readonly faktura?: Uuid;
   readonly mall?: Uuid;
   /**
    * Corrections made after booking, oldest first.
@@ -196,7 +204,7 @@ export function granskaBokfortVerifikat(
     }
     ore(rad.belopp);
   }
-  for (const id of [v.annullerar, v.betalar, v.mall]) {
+  for (const id of [v.annullerar, v.betalar, v.faktura, v.mall]) {
     if (id !== undefined && (typeof id !== 'string' || id.length === 0)) {
       throw new TypeError('Verifikatets hänvisning har fel format.');
     }
@@ -278,6 +286,7 @@ export function bokfor(
     kalla: uppgifter.kalla,
     ...(utkast.annullerar === undefined ? {} : { annullerar: utkast.annullerar }),
     ...(utkast.betalar === undefined ? {} : { betalar: utkast.betalar }),
+    ...(utkast.faktura === undefined ? {} : { faktura: utkast.faktura }),
     ...(utkast.mall === undefined ? {} : { mall: utkast.mall }),
   };
 

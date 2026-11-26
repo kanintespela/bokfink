@@ -385,6 +385,7 @@ function utanIndexnyckel(rad: VerifikatRad): BokfortVerifikat {
     kalla: rad.kalla,
     ...(rad.annullerar === undefined ? {} : { annullerar: rad.annullerar }),
     ...(rad.betalar === undefined ? {} : { betalar: rad.betalar }),
+    ...(rad.faktura === undefined ? {} : { faktura: rad.faktura }),
     ...(rad.mall === undefined ? {} : { mall: rad.mall }),
     ...(rad.rattelser === undefined
       ? {}
