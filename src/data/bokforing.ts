@@ -13,6 +13,7 @@ import type { Anlaggningstillgang } from '../domain/anlaggning/anlaggningstillga
 import type { Fastighetstillgang } from '../domain/anlaggning/fastighetstillgang';
 import type { Djurlagerinventering } from '../domain/lager/djurlager';
 import type { Projekt } from '../domain/projekt/projekt';
+import type { Avsandare, Forsaljning } from '../domain/faktura/faktura';
 import type { Underlag } from '../domain/underlag/underlag';
 import type {
   BokfortVerifikat,
@@ -24,6 +25,8 @@ import {
   ANLAGGNING_TABLE,
   DJURLAGER_TABLE,
   PROJEKT_TABLE,
+  FORSALJNING_TABLE,
+  AVSANDARE_TABLE,
   FASTIGHET_TABLE,
   HANDELSE_TABLE,
   KONTO_TABLE,
@@ -204,6 +207,8 @@ export async function tillampa(
       db.table(FASTIGHET_TABLE),
       db.table(DJURLAGER_TABLE),
       db.table(PROJEKT_TABLE),
+      db.table(FORSALJNING_TABLE),
+      db.table(AVSANDARE_TABLE),
     ],
     async () => {
       const redanTillampad = await db.table(HANDELSE_TABLE).get(handelse.id);
@@ -271,6 +276,12 @@ export async function tillampa(
           case 'projekt':
             await db.table<Projekt, Uuid>(PROJEKT_TABLE).put(effekt.post);
             break;
+          case 'avsandare':
+            await db.table(AVSANDARE_TABLE).put({ ...effekt.post, id: AVSANDARE_ID });
+            break;
+          case 'forsaljning':
+            await db.table<Forsaljning, Uuid>(FORSALJNING_TABLE).put(effekt.post);
+            break;
         }
       }
 
@@ -327,6 +338,8 @@ export async function lasTillstand(db: BokfinkDatabase): Promise<Bokforingstills
     fastigheter,
     djurlagerinventeringar,
     projekt,
+    forsaljningar,
+    avsandare,
   ] = await Promise.all([
     db.table<Konto, Kontonummer>(KONTO_TABLE).toArray(),
     db.table<Rakenskapsar, Uuid>(RAKENSKAPSAR_TABLE).toArray(),
@@ -338,6 +351,8 @@ export async function lasTillstand(db: BokfinkDatabase): Promise<Bokforingstills
     db.table<Fastighetstillgang, Uuid>(FASTIGHET_TABLE).toArray(),
     db.table<Djurlagerinventering, Uuid>(DJURLAGER_TABLE).toArray(),
     db.table<Projekt, Uuid>(PROJEKT_TABLE).toArray(),
+    db.table<Forsaljning, Uuid>(FORSALJNING_TABLE).toArray(),
+    lasAvsandare(db),
   ]);
 
   return {
@@ -353,7 +368,24 @@ export async function lasTillstand(db: BokfinkDatabase): Promise<Bokforingstills
       djurlagerinventeringar.map((post) => [post.id, post]),
     ),
     projekt: new Map(projekt.map((post) => [post.id, post])),
+    forsaljningar: new Map(forsaljningar.map((post) => [post.id, post])),
+    avsandare,
   };
+}
+
+/** The key of the one row the sender is kept in. */
+const AVSANDARE_ID = 'avsandare';
+
+async function lasAvsandare(db: BokfinkDatabase): Promise<Avsandare | undefined> {
+  const rad = await db
+    .table<Avsandare & { id: string }, string>(AVSANDARE_TABLE)
+    .get(AVSANDARE_ID);
+  if (rad === undefined) {
+    return undefined;
+  }
+  const avsandare: Avsandare & { id?: string } = { ...rad };
+  delete avsandare.id;
+  return avsandare;
 }
 
 /**
@@ -635,6 +667,16 @@ async function laddaUppslag(
     }
   }
 
+  const forsaljningsposter = new Map<Uuid, Forsaljning>();
+  if (handelse.typ === 'forsaljning.utfardad') {
+    const post = await db
+      .table<Forsaljning, Uuid>(FORSALJNING_TABLE)
+      .get(handelse.forsaljning.id);
+    if (post !== undefined) {
+      forsaljningsposter.set(post.id, post);
+    }
+  }
+
   return {
     rakenskapsar: (id) => arPoster.get(id),
     verifikat: (id) => verifikatPoster.get(id),
@@ -644,6 +686,7 @@ async function laddaUppslag(
     fastighet: (id) => fastighetsposter.get(id),
     djurlager: (id) => djurlagerposter.get(id),
     projekt: (id) => projektposter.get(id),
+    forsaljning: (id) => forsaljningsposter.get(id),
   };
 }
 

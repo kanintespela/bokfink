@@ -48,6 +48,8 @@ export const ANLAGGNING_TABLE = 'anlaggning';
 export const FASTIGHET_TABLE = 'fastighet';
 export const DJURLAGER_TABLE = 'djurlager';
 export const PROJEKT_TABLE = 'projekt';
+export const FORSALJNING_TABLE = 'forsaljning';
+export const AVSANDARE_TABLE = 'avsandare';
 
 export const schemaVersions: readonly SchemaVersion[] = [
   {
@@ -181,6 +183,15 @@ export const schemaVersions: readonly SchemaVersion[] = [
       // A view of the log like the others, and so safe to rebuild. Read whole:
       // a handful of projects, looked up by id from the rows that point at them.
       [PROJEKT_TABLE]: 'id',
+    },
+  },
+  {
+    version: 9,
+    description: 'Fakturor, kvitton och kreditfakturor till kunder.',
+    stores: {
+      // Both are views of the log. The sender is a single row.
+      [FORSALJNING_TABLE]: 'id',
+      [AVSANDARE_TABLE]: 'id',
     },
   },
 ];

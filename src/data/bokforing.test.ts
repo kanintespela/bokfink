@@ -126,9 +126,11 @@ describe('tillampa', () => {
     expect(db.verno).toBe(latestSchemaVersion());
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'anlaggning',
+      'avsandare',
       'djurlager',
       'fastighet',
       'fil',
+      'forsaljning',
       'handelse',
       'konteringsmall',
       'konto',

@@ -11,6 +11,7 @@ import {
   type Fastighetstillgang,
 } from '../anlaggning/fastighetstillgang';
 import type { Ore } from '../belopp/ore';
+import type { Avsandare, Forsaljning } from '../faktura/faktura';
 import type { Djurlagerinventering } from '../lager/djurlager';
 import type { Konto, Kontonummer } from '../konto/konto';
 import { andraProjekt, type Budgetpost, type Projekt } from '../projekt/projekt';
@@ -196,6 +197,16 @@ export type Handelse =
       readonly inventering: Djurlagerinventering;
     })
   | (Handelsehuvud & { readonly typ: 'projekt.skapat'; readonly projekt: Projekt })
+  /*
+   * What the seller prints on its invoices. In the log rather than in the
+   * device's settings, so that the phone and the computer send the same.
+   */
+  | (Handelsehuvud & { readonly typ: 'avsandare.sparad'; readonly avsandare: Avsandare })
+  /* An invoice, receipt or credit note. Written once; there is no changing it. */
+  | (Handelsehuvud & {
+      readonly typ: 'forsaljning.utfardad';
+      readonly forsaljning: Forsaljning;
+    })
   | (Handelsehuvud & {
       /** The name, or whether the project is over; the code never changes. */
       readonly typ: 'projekt.andrat';
@@ -220,6 +231,9 @@ export interface Bokforingstillstand {
   readonly fastigheter: ReadonlyMap<Uuid, Fastighetstillgang>;
   readonly djurlagerinventeringar: ReadonlyMap<Uuid, Djurlagerinventering>;
   readonly projekt: ReadonlyMap<Uuid, Projekt>;
+  readonly forsaljningar: ReadonlyMap<Uuid, Forsaljning>;
+  /** Undefined until someone has filled it in. */
+  readonly avsandare: Avsandare | undefined;
 }
 
 /**
@@ -271,7 +285,13 @@ export type Effekt =
       readonly atgard: 'satt';
       readonly post: Djurlagerinventering;
     }
-  | { readonly tabell: 'projekt'; readonly atgard: 'satt'; readonly post: Projekt };
+  | { readonly tabell: 'projekt'; readonly atgard: 'satt'; readonly post: Projekt }
+  | { readonly tabell: 'avsandare'; readonly atgard: 'satt'; readonly post: Avsandare }
+  | {
+      readonly tabell: 'forsaljning';
+      readonly atgard: 'satt';
+      readonly post: Forsaljning;
+    };
 
 /**
  * What {@link effekter} needs to know about the books before it can say what
@@ -290,6 +310,7 @@ export interface Tillstandsuppslag {
   fastighet(id: Uuid): Fastighetstillgang | undefined;
   djurlager(id: Uuid): Djurlagerinventering | undefined;
   projekt(id: Uuid): Projekt | undefined;
+  forsaljning(id: Uuid): Forsaljning | undefined;
 }
 
 export class LoggkonfliktError extends Error {
@@ -549,6 +570,19 @@ export function effekter(
       ];
     }
 
+    case 'avsandare.sparad':
+      return [{ tabell: 'avsandare', atgard: 'satt', post: handelse.avsandare }];
+
+    case 'forsaljning.utfardad': {
+      if (uppslag.forsaljning(handelse.forsaljning.id) !== undefined) {
+        throw new LoggkonfliktError(
+          `Faktura ${handelse.forsaljning.id} skapas två gånger i händelseloggen. ` +
+            'En utfärdad faktura kan inte skrivas om.',
+        );
+      }
+      return [{ tabell: 'forsaljning', atgard: 'satt', post: handelse.forsaljning }];
+    }
+
     case 'verifikat.bokfort': {
       granskaBokfortVerifikat(handelse.verifikat);
       const id = handelse.verifikat.id;
@@ -620,6 +654,8 @@ export function bygg(handelser: Iterable<Handelse>): Bokforingstillstand {
   const fastigheter = new Map<Uuid, Fastighetstillgang>();
   const djurlagerinventeringar = new Map<Uuid, Djurlagerinventering>();
   const projekt = new Map<Uuid, Projekt>();
+  const forsaljningar = new Map<Uuid, Forsaljning>();
+  let avsandare: Avsandare | undefined;
   const sedda = new Set<Uuid>();
 
   const uppslag: Tillstandsuppslag = {
@@ -631,6 +667,7 @@ export function bygg(handelser: Iterable<Handelse>): Bokforingstillstand {
     fastighet: (id) => fastigheter.get(id),
     djurlager: (id) => djurlagerinventeringar.get(id),
     projekt: (id) => projekt.get(id),
+    forsaljning: (id) => forsaljningar.get(id),
   };
 
   for (const handelse of iLoggordning(handelser)) {
@@ -691,6 +728,12 @@ export function bygg(handelser: Iterable<Handelse>): Bokforingstillstand {
         case 'projekt':
           projekt.set(effekt.post.id, effekt.post);
           break;
+        case 'avsandare':
+          avsandare = effekt.post;
+          break;
+        case 'forsaljning':
+          forsaljningar.set(effekt.post.id, effekt.post);
+          break;
       }
     }
   }
@@ -706,6 +749,8 @@ export function bygg(handelser: Iterable<Handelse>): Bokforingstillstand {
     fastigheter,
     djurlagerinventeringar,
     projekt,
+    forsaljningar,
+    avsandare,
   };
 }
 
