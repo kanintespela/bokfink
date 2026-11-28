@@ -193,6 +193,24 @@ test('reads a receipt photographed on its side once it is turned', async ({ page
 });
 
 /*
+ * The same receipt saved lying on its side, as a picture from another program
+ * arrives: nobody turned it. The reading turns it instead - only for the
+ * engine, the stored picture stays as it was saved.
+ */
+test('reads a receipt saved on its side without anyone turning it', async ({ page }) => {
+  await page.goto('/#kvitton');
+  await lamnaKvitto(page, 'valj-underlag', 90);
+  await sparaHela(page);
+
+  await page.getByRole('button', { name: 'Bokför kvittot' }).click();
+
+  const erbjudande = page.getByTestId('anvand-kvittot');
+  await expect(erbjudande).toBeVisible({ timeout: 150_000 });
+  await expect(erbjudande).toContainText('520,31');
+  await expect(erbjudande).toContainText('2026-02-13');
+});
+
+/*
  * A shop computes VAT per line and sums; 25 % of the total lands an öre away.
  * The receipt wins, because what may be deducted as ingående moms is what the
  * seller charged - and the verifikat then agrees with the underlag line for

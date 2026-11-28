@@ -6,7 +6,10 @@ import {
   fonsterstorlek,
   jpegnamn,
   malmatt,
+  MAX_FORSTORING,
   MAX_KANT,
+  OCR_KANT,
+  ocrSkala,
   MINSTA_UTSNITT,
   trosklaLokalt,
   vridnaMatt,
@@ -101,6 +104,27 @@ describe('vridnaMatt', () => {
   it('leaves them alone for a half turn or none', () => {
     expect(vridnaMatt(4032, 3024, 0)).toEqual({ bredd: 4032, hojd: 3024 });
     expect(vridnaMatt(4032, 3024, 180)).toEqual({ bredd: 4032, hojd: 3024 });
+  });
+});
+
+describe('ocrSkala', () => {
+  it('enlarges a small photograph to the reading size', () => {
+    // A receipt kept by the earlier program: 1200 x 900.
+    expect(ocrSkala(1200, 900)).toBe(OCR_KANT / 1200);
+    expect(ocrSkala(900, 1200)).toBe(OCR_KANT / 1200);
+  });
+
+  it('enlarges no more than MAX_FORSTORING, however small', () => {
+    expect(ocrSkala(300, 200)).toBe(MAX_FORSTORING);
+  });
+
+  it('reads a large photograph as it is, never smaller', () => {
+    expect(ocrSkala(OCR_KANT, 1000)).toBe(1);
+    expect(ocrSkala(4032, 3024)).toBe(1);
+  });
+
+  it('leaves an empty picture alone', () => {
+    expect(ocrSkala(0, 0)).toBe(1);
   });
 });
 

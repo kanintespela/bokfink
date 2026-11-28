@@ -1,4 +1,4 @@
-import { forOcr } from './bild';
+import { forOcr, type Vridning } from './bild';
 import { lasPdftext, ritaSidorForOcr } from './pdf';
 import type { Underlagstyp } from '../domain/underlag/underlag';
 
@@ -43,9 +43,32 @@ export interface Ocrresultat {
  * The same photograph read at 68 untouched and 84 after local thresholding,
  * and at 68 it had silently dropped four lines. Thresholding wins on a
  * photograph; it can lose on something already clean, like a screenshot or a
- * scan, so a poor result is retried on the original rather than accepted.
+ * scan, so a poor result is retried without the thresholding rather than
+ * accepted.
  */
 const LAG_SAKERHET = 70;
+
+/**
+ * The quarter turns tried, in order, when the picture reads badly as it is.
+ *
+ * A quarter turn clockwise first: every one of the 25 printed receipts among
+ * the photographs from the earlier program lay with its top to the left, the
+ * way a phone held upright photographs a receipt laid across the table.
+ */
+const PROVADE_VRIDNINGAR: readonly Vridning[] = [90, 270, 180];
+
+/**
+ * A reading at least this good is taken to be the right way up, and the
+ * turns not yet tried are skipped.
+ *
+ * Measured by reading the 37 photographs from the earlier program in all four
+ * turns: no wrong turn came back above 47, and the right one was the most
+ * confident of the four for every printed receipt but one, which read 39
+ * against 42 as it lay. Below this every turn is read and the most confident
+ * kept - a turn the wrong way costs a reading, which is seconds, while a
+ * wrong turn kept costs the whole receipt.
+ */
+const RATT_VAG = 50;
 
 /**
  * Below this the reading is not worth offering at all.
@@ -160,26 +183,93 @@ async function lasInnehall(
   const motor = await starta(onFramsteg);
   onFramsteg?.(0.5);
 
-  const behandlad = await forOcr(data, mime).catch(() => undefined);
-  const forsta = await las(motor, behandlad ?? blobAv(data, mime));
-  onFramsteg?.(0.8);
+  const lasningar = await lasRattVagUpp(
+    (vridning, troskla) => lasVriden(motor, data, mime, vridning, troskla),
+    onFramsteg,
+  );
+  if (lasningar !== undefined) {
+    return lasningar;
+  }
+  // No canvas to prepare it on: the picture as it came is all there is.
+  const lasning = await las(motor, blobAv(data, mime));
+  onFramsteg?.(1);
+  return [lasning];
+}
 
-  /*
-   * A second reading, on the untouched picture, when the first went badly.
-   * Both are returned rather than one chosen here: which reading is better is
-   * a question about the figures in it, and the engine's opinion of itself
-   * answers it wrongly often enough to matter - a reading at 43 gave the
-   * right total while one at 50 turned 926,00 into 2926,00. The caller has
-   * the parser and can tell.
-   */
-  if (behandlad === undefined || forsta.sakerhet >= LAG_SAKERHET) {
+/** Reads the picture turned, thresholded or not; nothing when it cannot be prepared. */
+export type Bildlasare = (
+  vridning: Vridning,
+  troskla: boolean,
+) => Promise<Ocrresultat | undefined>;
+
+/**
+ * Reads a photograph the right way up.
+ *
+ * As it is first, which is all an upright, readable receipt costs. Only a
+ * poor reading is a reason to think the picture may be lying on its side or
+ * upside down, and then the other turns are tried until one reads like text.
+ * The engine's confidence decides here, though it does not decide between
+ * two readings of the same text: a turn the wrong way produces no words, and
+ * that the confidence does see.
+ *
+ * Undefined when the picture could not be prepared at all.
+ */
+export async function lasRattVagUpp(
+  lasa: Bildlasare,
+  onFramsteg?: Framsteg,
+): Promise<Ocrresultat[] | undefined> {
+  const forsta = await lasa(0, true);
+  if (forsta === undefined) {
+    return undefined;
+  }
+  onFramsteg?.(0.65);
+  if (forsta.sakerhet >= LAG_SAKERHET) {
     onFramsteg?.(1);
     return [forsta];
   }
 
-  const andra = await las(motor, blobAv(data, mime));
+  let basta: { vridning: Vridning; lasning: Ocrresultat } = {
+    vridning: 0,
+    lasning: forsta,
+  };
+  for (const vridning of PROVADE_VRIDNINGAR) {
+    if (basta.lasning.sakerhet >= RATT_VAG) {
+      break;
+    }
+    const lasning = await lasa(vridning, true);
+    if (lasning !== undefined && lasning.sakerhet > basta.lasning.sakerhet) {
+      basta = { vridning, lasning };
+    }
+  }
+  onFramsteg?.(0.85);
+
+  /*
+   * A second reading, without the thresholding, when even the best turn went
+   * badly. Both are returned rather than one chosen here: which reading is
+   * better is a question about the figures in it, and the engine's opinion of
+   * itself answers it wrongly often enough to matter - a reading at 43 gave
+   * the right total while one at 50 turned 926,00 into 2926,00. The caller
+   * has the parser and can tell.
+   */
+  if (basta.lasning.sakerhet >= LAG_SAKERHET) {
+    onFramsteg?.(1);
+    return [basta.lasning];
+  }
+  const andra = await lasa(basta.vridning, false);
   onFramsteg?.(1);
-  return [forsta, andra];
+  return andra === undefined ? [basta.lasning] : [basta.lasning, andra];
+}
+
+/** A reading of the picture turned, or nothing when it could not be prepared. */
+async function lasVriden(
+  motor: Arbetare,
+  data: Uint8Array,
+  mime: Underlagstyp,
+  vridning: Vridning,
+  troskla: boolean,
+): Promise<Ocrresultat | undefined> {
+  const bild = await forOcr(data, mime, vridning, troskla).catch(() => undefined);
+  return bild === undefined ? undefined : las(motor, bild);
 }
 
 async function las(motor: Arbetare, bild: Blob): Promise<Ocrresultat> {
