@@ -520,6 +520,105 @@ TOTALT: 225.00 |`;
   });
 });
 
+/*
+ * A screenshot of the bank app's transaction details, as OCR read three of
+ * the user's own (account and clearing numbers replaced). The owner's own
+ * deposits and withdrawals have no receipt, so this is the underlag. The
+ * amount moved is under "Belopp"; "Tillgängligt belopp" is the balance after
+ * it, which is larger whenever the account held anything beforehand.
+ */
+const EGET_UTTAG = `<BankD« 09:29 a 98 Y
+< Transaktionsdetaljer =
+
+Uttag
+
+Eget uttag
+
+Belopp Datum
+
+-3 750,00 2025-12-14
+
+Från
+
+Kontonamn
+
+Företagskonto
+
+Clearingnummer
+
+1234-5
+
+Kontonummer
+
+111 222 333-4
+
+Tillgängligt belopp
+
+14 549,20
+
+Detaljer Kopiera
+
+Belopp
+
+-3 750,00`;
+
+/* The OCR dropped the thousands space in one of the two printings. */
+const EGEN_INSATTNING = `=» 3 WiFi-samtal & 16:10 SB 2197 0)
+< Transaktionsdetaljer =
+Insättning
+Övf via internet
+Belopp Datum
+7555,00 2026-06-12
+Till
+Kontonamn
+Företagskonto
+Clearingnummer
+1234-5
+Kontonummer
+111 222 333-4
+Tillgängligt belopp
+8 576,20
+Detaljer Kopiera
+Belopp
+7 555,00`;
+
+/* Cut off above the second printing, so the amount is there only once. */
+const AVKAPAD_INSATTNING = `21:47 IFE
+Transaktionsdetaljer
+Insättning
+Insättning
+Belopp Datum
+1 000,00 2026-09-07
+Till
+Kontonamn
+Företagskonto
+Clearingnummer
+1234-5
+Kontonummer
+111 222 333-4
+Tillgängligt belopp
+1152,20
+Detaljer Kopiera
+Belopp
+1/7 e
+nh 2 OO o
+Start Din ekonomi JEN Du`;
+
+describe('tolkaKvitto, the bank app', () => {
+  it('takes the amount moved, not the balance after it', () => {
+    expect(tolkaKvitto(EGET_UTTAG, IDAG).brutto).toBe(kr('3750.00'));
+    expect(tolkaKvitto(EGEN_INSATTNING, IDAG).brutto).toBe(kr('7555.00'));
+  });
+
+  it('never takes the balance, even when the amount is printed only once', () => {
+    expect(tolkaKvitto(AVKAPAD_INSATTNING, IDAG).brutto).toBe(kr('1000.00'));
+  });
+
+  it('reads the date of the transaction', () => {
+    expect(tolkaKvitto(EGET_UTTAG, IDAG).datum).toBe('2025-12-14');
+  });
+});
+
 describe('hittaForfallodag', () => {
   it('reads a labelled due date on the same line', () => {
     expect(hittaForfallodag('Fakturadatum 2026-02-13\nFörfallodatum 2026-03-15')).toBe(

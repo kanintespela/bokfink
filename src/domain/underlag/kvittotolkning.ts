@@ -126,6 +126,14 @@ const INTE_TOTAL = [
   'delbetal',
   'totala kostnaden',
   'effektiva rantan',
+  /*
+   * The bank app's transaction details print the balance after the
+   * transaction - "Tillgängligt belopp 14 549,20" - beside the amount moved,
+   * and the balance is the larger of the two whenever the account held
+   * anything beforehand. A balance is never what a verifikat books.
+   */
+  'tillgangligt',
+  'saldo',
 ];
 
 /**
@@ -392,11 +400,22 @@ function hittaTotal(rader: readonly string[]): Totalsumma | undefined {
   const kandidater: Ore[][] = TOTALORD.map(() => []);
   const stod = new Map<Ore, number>();
   let storst: Ore | undefined;
+  /*
+   * A label that is not the total can stand above its figure just as a total
+   * label can - the bank app prints "Tillgängligt belopp" on one line and the
+   * balance on the next - and that figure is set aside with it.
+   */
+  let pastaSidanTill = -1;
 
   for (const [index, text] of normaliserade.entries()) {
     const rad = rader[index] ?? '';
-    const pastaSidan = INTE_TOTAL.some((ord) => text.includes(ord));
-    if (pastaSidan) {
+    if (INTE_TOTAL.some((ord) => text.includes(ord))) {
+      if (beloppPa(rad).length === 0) {
+        pastaSidanTill = radMedBeloppUnder(rader, normaliserade, index);
+      }
+      continue;
+    }
+    if (index <= pastaSidanTill) {
       continue;
     }
 
@@ -431,6 +450,32 @@ function hittaTotal(rader: readonly string[]): Totalsumma | undefined {
   return storst === undefined
     ? undefined
     : { belopp: storst, markt: false, stod: stod.get(storst) ?? 1 };
+}
+
+/**
+ * The line holding the figure of a label that has none of its own, or -1.
+ *
+ * A line that carries a total label of its own is not the figure: it belongs
+ * to that label, and "Kontant" over "Totalt 320,00" must not hide the total.
+ */
+function radMedBeloppUnder(
+  rader: readonly string[],
+  normaliserade: readonly string[],
+  index: number,
+): number {
+  for (let steg = 1; steg <= RADER_UNDER_ETIKETT; steg += 1) {
+    const nasta = rader[index + steg];
+    if (
+      nasta === undefined ||
+      etikettniva(normaliserade[index + steg] ?? '') !== undefined
+    ) {
+      return -1;
+    }
+    if (beloppPa(nasta).length > 0) {
+      return index + steg;
+    }
+  }
+  return -1;
 }
 
 /**
