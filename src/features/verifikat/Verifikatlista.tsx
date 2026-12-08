@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { formatKronor } from '../../domain/belopp/ore';
 import type { Konto, Kontonummer } from '../../domain/konto/konto';
@@ -25,6 +25,13 @@ import { pc8Varning } from '../../domain/sie/pc8';
 import { useFilprefix } from '../../ui/bok';
 
 interface Props {
+  /**
+   * The verifikat to open at, in its own year and scrolled into view, when
+   * the list is reached from the search under Mer.
+   */
+  readonly forvalt?: Uuid | undefined;
+  /** Back to the search the verifikat was found by; absent when not reached from it. */
+  readonly onTillbakaTillSok?: (() => void) | undefined;
   /** Every year's verifikat; the list shows one year at a time. */
   readonly poster: readonly Verifikatpost[];
   readonly rakenskapsar: readonly Rakenskapsar[];
@@ -90,6 +97,8 @@ interface Props {
  * "did I book that?" rather than "on which accounts?".
  */
 export function Verifikatlista({
+  forvalt,
+  onTillbakaTillSok,
   poster: allaPoster,
   rakenskapsar,
   idag,
@@ -129,7 +138,9 @@ export function Verifikatlista({
    * the year covering today - unless nothing is booked in it yet, which is
    * every January, when the list that matters is December's.
    */
-  const [valtArId, setValtArId] = useState<Rakenskapsar['id'] | undefined>();
+  const [valtArId, setValtArId] = useState<Rakenskapsar['id'] | undefined>(
+    () => allaPoster.find((post) => post.verifikat.id === forvalt)?.rakenskapsarId,
+  );
   const nyastForst = useMemo(
     () => [...rakenskapsar].sort((a, b) => b.start.localeCompare(a.start)),
     [rakenskapsar],
@@ -148,7 +159,12 @@ export function Verifikatlista({
   );
 
   const [ordning, setOrdning] = useState<'nummer' | 'datum'>('nummer');
-  const [oppet, setOppet] = useState<string | undefined>();
+  const [oppet, setOppet] = useState<string | undefined>(forvalt);
+  useEffect(() => {
+    if (forvalt !== undefined) {
+      document.getElementById(`verifikat-${forvalt}`)?.scrollIntoView({ block: 'start' });
+    }
+  }, [forvalt]);
   const [bekraftar, setBekraftar] = useState<string | undefined>();
   const [arbetar, setArbetar] = useState(false);
   /** Which verifikat is having evidence attached. */
@@ -179,6 +195,13 @@ export function Verifikatlista({
 
   return (
     <section aria-label="Verifikationslista">
+      {onTillbakaTillSok !== undefined && (
+        <p>
+          <button type="button" className="knapp knapp--text" onClick={onTillbakaTillSok}>
+            Tillbaka till sökningen
+          </button>
+        </p>
+      )}
       {visar !== undefined && (
         <Underlagsvisning underlag={visar} onStang={() => setVisar(undefined)} />
       )}
@@ -256,7 +279,7 @@ export function Verifikatlista({
             const id = post.verifikat.id;
             const visas = oppet === id;
             return (
-              <li key={id}>
+              <li key={id} id={`verifikat-${id}`}>
                 <button
                   type="button"
                   className="listrad"

@@ -1,0 +1,58 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function bokforFritt(page: Page, beskrivning: string, belopp: string) {
+  await page.goto('/#frikontering');
+  await page.getByLabel('Vad avser det?').fill(beskrivning);
+  await page.getByLabel('Konto, rad 1').fill('4000');
+  await page.getByLabel('Debet, rad 1').fill(belopp);
+  await page.getByLabel('Konto, rad 2').fill('1930');
+  await page.getByLabel('Kredit, rad 2').fill(belopp);
+  await page.getByTestId('bokfor-fri').click();
+  await expect(page.getByTestId('fri-besked')).toContainText('Bokfört');
+}
+
+/*
+ * The search sits at the top of Mer, finds bookings by word and by amount,
+ * opens the one chosen in the list, and keeps the question for the way back.
+ */
+test('finds a verifikat from Mer and opens it in the list', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-04-05T10:00:00+02:00') });
+  await page.clock.resume();
+  await bokforFritt(page, 'Foder, Lantmännen', '500');
+  await bokforFritt(page, 'Spik, Byggmax', '1211,74');
+
+  await page.goto('/#mer');
+  const falt = page.getByLabel('Sök i boken');
+  await expect(falt).toBeVisible();
+
+  await falt.fill('lantmannen');
+  const resultat = page.getByTestId('boksok-resultat');
+  await expect(resultat.getByRole('button', { name: /A1/ })).toBeVisible();
+  await expect(resultat.getByRole('button', { name: /A2/ })).toHaveCount(0);
+  // The menu gives way to the results while searching.
+  await expect(page.getByRole('heading', { name: 'Bokslut' })).toHaveCount(0);
+
+  await falt.fill('1 211,74');
+  await expect(resultat.getByRole('button', { name: /A2/ })).toBeVisible();
+  await expect(resultat.getByRole('button', { name: /A1/ })).toHaveCount(0);
+  await resultat.getByRole('button', { name: /A2/ }).click();
+
+  const lista = page.getByTestId('verifikatlista');
+  await expect(lista.getByRole('button', { name: /A2/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+
+  await page.getByRole('button', { name: 'Tillbaka till sökningen' }).click();
+  await expect(page.getByLabel('Sök i boken')).toHaveValue('1 211,74');
+});
+
+test('finds a page under Mer by what it is about', async ({ page }) => {
+  await page.goto('/#mer');
+  await page.getByLabel('Sök i boken').fill('backup');
+  await page
+    .getByTestId('boksok-resultat')
+    .getByRole('button', { name: 'Säkerhetskopia' })
+    .click();
+  await expect(page).toHaveURL(/#sakerhetskopia$/);
+});

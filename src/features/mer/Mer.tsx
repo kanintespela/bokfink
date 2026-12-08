@@ -1,7 +1,10 @@
 import { useState } from 'react';
 
 import { type Bokprofil, harFunktion } from '../../domain/bok/bokprofil';
+import type { Uuid } from '../../domain/id/uuidv7';
+import type { Sokunderlag } from '../../domain/sok/sok';
 import { VYNAMN, type Vy } from '../../ui/vy';
+import { Boksok } from './Boksok';
 
 /**
  * Everything that is not done every week, in one place.
@@ -53,9 +56,27 @@ interface Props {
   readonly momsregistrerad: boolean;
   /** Shares the coming deadlines as a calendar file and says what happened. */
   readonly onKalender: () => Promise<string>;
+  /**
+   * The search at the top. Its question is kept by the caller, so that
+   * coming back from a verifikat finds the same results.
+   */
+  readonly sokfraga: string;
+  readonly onSokfraga: (fraga: string) => void;
+  readonly sokunderlag: Sokunderlag;
+  readonly onVisaVerifikat: (id: Uuid) => void;
 }
 
-export function Mer({ onValj, dolda, profil, momsregistrerad, onKalender }: Props) {
+export function Mer({
+  onValj,
+  dolda,
+  profil,
+  momsregistrerad,
+  onKalender,
+  sokfraga,
+  onSokfraga,
+  sokunderlag,
+  onVisaVerifikat,
+}: Props) {
   const [arbetar, setArbetar] = useState(false);
   const [besked, setBesked] = useState<string | undefined>();
   const [fel, setFel] = useState<string | undefined>();
@@ -78,51 +99,62 @@ export function Mer({ onValj, dolda, profil, momsregistrerad, onKalender }: Prop
     <section aria-label="Mer">
       <h2>Mer</h2>
 
-      {GRUPPER.map(({ rubrik, vyer: alla }) => {
-        const vyer = alla.filter((vy) => !dolda.has(vy));
-        return (
-          <div key={rubrik}>
-            <h3>{rubrik}</h3>
-            <ul className="lista">
-              {vyer.map((vy) => (
-                <li key={vy}>
-                  <button type="button" className="listrad" onClick={() => onValj(vy)}>
-                    {VYNAMN[vy]}
-                  </button>
-                </li>
-              ))}
-              {rubrik === 'Löpande' && (
-                <li>
-                  <button
-                    type="button"
-                    className="listrad"
-                    disabled={arbetar}
-                    data-testid="exportera-kalender"
-                    onClick={() => void exporteraKalender()}
-                  >
-                    <span className="listrad__text">
-                      <span>Lägg in datumen i kalendern</span>
-                      <span className="listrad__sekundar">
-                        {kalenderbeskrivning(profil, momsregistrerad)}
+      <Boksok
+        fraga={sokfraga}
+        onFraga={onSokfraga}
+        underlag={sokunderlag}
+        sidor={GRUPPER.flatMap(({ vyer }) => vyer).filter((vy) => !dolda.has(vy))}
+        onValj={onValj}
+        onVisaVerifikat={onVisaVerifikat}
+      />
+
+      {/* While searching, the results take the menu's place right below the field. */}
+      {sokfraga.trim().length === 0 &&
+        GRUPPER.map(({ rubrik, vyer: alla }) => {
+          const vyer = alla.filter((vy) => !dolda.has(vy));
+          return (
+            <div key={rubrik}>
+              <h3>{rubrik}</h3>
+              <ul className="lista">
+                {vyer.map((vy) => (
+                  <li key={vy}>
+                    <button type="button" className="listrad" onClick={() => onValj(vy)}>
+                      {VYNAMN[vy]}
+                    </button>
+                  </li>
+                ))}
+                {rubrik === 'Löpande' && (
+                  <li>
+                    <button
+                      type="button"
+                      className="listrad"
+                      disabled={arbetar}
+                      data-testid="exportera-kalender"
+                      onClick={() => void exporteraKalender()}
+                    >
+                      <span className="listrad__text">
+                        <span>Lägg in datumen i kalendern</span>
+                        <span className="listrad__sekundar">
+                          {kalenderbeskrivning(profil, momsregistrerad)}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
+                    </button>
+                  </li>
+                )}
+              </ul>
+              {rubrik === 'Löpande' && besked !== undefined && (
+                <p className="hjalptext" role="status" data-testid="kalender-besked">
+                  {besked}
+                </p>
               )}
-            </ul>
-            {rubrik === 'Löpande' && besked !== undefined && (
-              <p className="hjalptext" role="status" data-testid="kalender-besked">
-                {besked}
-              </p>
-            )}
-            {rubrik === 'Löpande' && fel !== undefined && (
-              <p role="alert" data-testid="kalender-fel">
-                {fel}
-              </p>
-            )}
-          </div>
-        );
-      })}
+              {rubrik === 'Löpande' && fel !== undefined && (
+                <p role="alert" data-testid="kalender-fel">
+                  {fel}
+                </p>
+              )}
+            </div>
+          );
+        })}
     </section>
   );
 }

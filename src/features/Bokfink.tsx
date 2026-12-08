@@ -395,6 +395,10 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
   const [begardVy, setVy] = useVy();
   /** The purchase the asset screen opens its form for, when reached from one. */
   const [oppnaKop, setOppnaKop] = useState<Uuid | undefined>();
+  /** What was searched for under Mer, kept so that coming back shows the same results. */
+  const [sokfraga, setSokfraga] = useState('');
+  /** The verifikat the list opens at, when reached from the search. */
+  const [visaVerifikat, setVisaVerifikat] = useState<Uuid | undefined>();
   const filprefix = useFilprefix();
   // The open book's colour goes on the root, where the bars read it.
   const bokfarg = bokval.aktiv.farg;
@@ -441,6 +445,11 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
       ? new Set<Vy>()
       : doldaVyer(laddat.profil, laddat.momsregistrerad);
   const vy: Vy = dolda.has(begardVy) ? 'attgora' : begardVy;
+  // A verifikat opened from the search is forgotten once the list is left,
+  // so the Verifikat tab opens as it always does the next time.
+  if (vy !== 'verifikat' && visaVerifikat !== undefined) {
+    setVisaVerifikat(undefined);
+  }
   const [fel, setFel] = useState<string | undefined>();
   const [lagring, setLagring] = useState<PersistenceState | undefined>();
   useEffect(() => {
@@ -1418,6 +1427,19 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
             dolda={dolda}
             profil={laddat.profil}
             momsregistrerad={laddat.momsregistrerad}
+            sokfraga={sokfraga}
+            onSokfraga={setSokfraga}
+            sokunderlag={{
+              verifikat: laddat.allaVerifikat,
+              utkast: laddat.utkast,
+              kvitton: laddat.kvitton,
+              underlagPerVerifikat: laddat.underlagPerVerifikat,
+              konton: laddat.konton,
+            }}
+            onVisaVerifikat={(id) => {
+              setVisaVerifikat(id);
+              setVy('verifikat');
+            }}
             onKalender={async () => {
               const poster = paminnelser({
                 profil: laddat.profil,
@@ -2158,6 +2180,15 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
 
         {vy === 'verifikat' && (
           <Verifikatlista
+            forvalt={visaVerifikat}
+            onTillbakaTillSok={
+              visaVerifikat === undefined
+                ? undefined
+                : () => {
+                    setVisaVerifikat(undefined);
+                    setVy('mer');
+                  }
+            }
             poster={laddat.allaPoster}
             rakenskapsar={laddat.rakenskapsar}
             idag={idag}
