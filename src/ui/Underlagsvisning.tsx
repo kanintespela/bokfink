@@ -87,7 +87,16 @@ export function Underlagsvisning({
         onClick={() => setForstorad(!forstorad)}
       >
         {pdf ? (
-          <Pdfsidor url={underlag.url} />
+          /*
+           * Keyed by the URL, so a new URL is a new viewer. The app makes new
+           * object URLs whenever it reloads the books - after OCR has saved
+           * what it read, say - and a viewer that only re-ran its effect
+           * closed the document while a page was being drawn, then kept the
+           * "Transport destroyed" that came back as its error for good.
+           * Unmounted, the old viewer's drawing is cancelled before its
+           * document is closed, and the new one starts without an error.
+           */
+          <Pdfsidor key={underlag.url} url={underlag.url} />
         ) : (
           <img src={underlag.url} alt={`Underlag ${underlag.filnamn}`} />
         )}
