@@ -2,7 +2,7 @@ import { formatKronor } from '../domain/belopp/ore';
 import type { Bokforingstillstand } from '../domain/handelse/handelse';
 import type { Uuid } from '../domain/id/uuidv7';
 import type { Konto, Kontonummer } from '../domain/konto/konto';
-import type { Datum } from '../domain/tid/datum';
+import { datum, type Datum } from '../domain/tid/datum';
 import type { Sha256 } from '../domain/underlag/underlag';
 import { beteckning } from '../domain/verifikat/verifikat';
 import { lasTillstand } from '../data/bokforing';
@@ -15,6 +15,11 @@ import { granskaForslag, type GranskatForslag } from './forslag';
 import { STANDARD_BOKPROFIL, type Bokprofil } from '../domain/bok/bokprofil';
 import { tolkaBokbeskrivning } from '../domain/bok/bokbeskrivning';
 import { beskrivLage, sok } from './lage';
+import {
+  kopplaTillVerifikat,
+  okoppladeUnderlagText,
+  verifikatUtanUnderlag,
+} from './koppling';
 
 /**
  * A device with no screen, run by the assistant on the owner's own machine.
@@ -57,6 +62,18 @@ export type Agentkommando =
       readonly sokvag: string;
       readonly prova: boolean;
     } & Bokval)
+  | ({
+      readonly typ: 'utan-underlag';
+      readonly fran?: Datum;
+      readonly till?: Datum;
+    } & Bokval)
+  | ({ readonly typ: 'okopplade' } & Bokval)
+  | ({
+      readonly typ: 'koppla';
+      readonly verifikat: string;
+      readonly underlag: string;
+      readonly prova: boolean;
+    } & Bokval)
   | { readonly typ: 'las-nya'; readonly prova: boolean };
 
 export const ANVANDNING = `Användning:
@@ -65,10 +82,18 @@ export const ANVANDNING = `Användning:
   kontera-agent sok <ord>                verifikat vars beskrivning innehåller orden
   kontera-agent utkast --prova <fil>     kontrollera ett förslag utan att skicka något
   kontera-agent utkast <fil>             skicka förslaget som utkast, med underlag, till appen
+  kontera-agent utan-underlag [från] [till]
+                                         bokförda verifikat som saknar underlag, utan datum i de öppna åren
+  kontera-agent okopplade                underlag som väntar i appen utan att höra till något verifikat
+  kontera-agent koppla --prova <verifikat> <underlag>
+                                         kontrollera en koppling utan att ändra något
+  kontera-agent koppla <verifikat> <underlag>
+                                         koppla ett väntande underlag (id) eller en fil till ett bokfört verifikat
   kontera-agent las-nya --prova          låt Hermes läsa nya kvitton i alla böcker och visa förslagen
   kontera-agent las-nya                  läs nya kvitton i alla böcker och skicka dem som utkast till appen
 
-  lage, sok och utkast tar --bok <namn eller identitet> för att välja bok.
+  Alla utom bocker och las-nya tar --bok <namn eller identitet> för att välja bok.
+  Ett verifikat anges med id eller beteckning (A12) när bara ett verifikat har den.
 `;
 
 export function tolkaKommando(argv: readonly string[]): Agentkommando {
@@ -97,6 +122,31 @@ export function tolkaKommando(argv: readonly string[]): Agentkommando {
     const ovrigt = resten.filter((del) => del !== '--prova');
     if (ovrigt.length === 0) {
       return { typ: 'las-nya', prova: resten.includes('--prova') };
+    }
+  }
+  if (kommando === 'okopplade' && resten.length === 0) {
+    return { typ: 'okopplade', ...val };
+  }
+  if (kommando === 'utan-underlag' && resten.length <= 2) {
+    const [fran, till] = resten.map((del) => {
+      try {
+        return datum(del);
+      } catch {
+        throw new Error(ANVANDNING);
+      }
+    });
+    return {
+      typ: 'utan-underlag',
+      ...(fran === undefined ? {} : { fran }),
+      ...(till === undefined ? {} : { till }),
+      ...val,
+    };
+  }
+  if (kommando === 'koppla') {
+    const prova = resten.includes('--prova');
+    const [verifikat, underlag, ...over] = resten.filter((del) => del !== '--prova');
+    if (verifikat !== undefined && underlag !== undefined && over.length === 0) {
+      return { typ: 'koppla', verifikat, underlag, prova, ...val };
     }
   }
   if (kommando === 'utkast') {
@@ -129,6 +179,12 @@ export async function korAgent(
       return sok(bocker, kommando.fraga);
     case 'utkast':
       return skickaUtkast(db, bocker, kommando, beroenden);
+    case 'utan-underlag':
+      return verifikatUtanUnderlag(bocker, kommando);
+    case 'okopplade':
+      return okoppladeUnderlagText(bocker);
+    case 'koppla':
+      return kopplaTillVerifikat(db, bocker, kommando, beroenden);
   }
 }
 
@@ -270,7 +326,7 @@ export async function skickaOchKontrollera(
   const saknas = nya.filter((adress) => !paServern.has(adress));
   if (saknas.length > 0) {
     throw new Error(
-      `${saknas.length} underlag nådde inte servern, fast utkastet gjorde det. ` +
+      `${saknas.length} underlag nådde inte servern, fast resten gjorde det. ` +
         'Kör kommandot igen; det som redan finns skickas inte två gånger.',
     );
   }
