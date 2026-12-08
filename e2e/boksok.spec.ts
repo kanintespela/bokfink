@@ -56,3 +56,23 @@ test('finds a page under Mer by what it is about', async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/#sakerhetskopia$/);
 });
+
+test('opens Mer at the search, however far down the last view was', async ({ page }) => {
+  // The kontoplan is the longest list in a new book.
+  await page.goto('/#konton');
+  // Scrolled again until it sticks: the list is drawn once the book is read.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        return window.scrollY;
+      }),
+    )
+    .toBeGreaterThan(2000);
+
+  await page
+    .getByRole('navigation', { name: 'Vyer' })
+    .getByRole('button', { name: 'Mer' })
+    .click();
+  await expect(page.getByLabel('Sök i boken')).toBeInViewport();
+});

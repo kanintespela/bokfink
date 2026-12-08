@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { type Bokprofil, harFunktion } from '../../domain/bok/bokprofil';
 import type { Uuid } from '../../domain/id/uuidv7';
@@ -77,6 +77,12 @@ export function Mer({
   sokunderlag,
   onVisaVerifikat,
 }: Props) {
+  // Opened at the top, where the search is. The app keeps the scroll of the
+  // view it came from, and Mer reached from far down a long list would
+  // otherwise open somewhere in its menu with the field out of sight.
+  useEffect(() => {
+    globalThis.scrollTo?.(0, 0);
+  }, []);
   const [arbetar, setArbetar] = useState(false);
   const [besked, setBesked] = useState<string | undefined>();
   const [fel, setFel] = useState<string | undefined>();
