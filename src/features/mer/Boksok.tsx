@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { formatKronor } from '../../domain/belopp/ore';
 import type { Uuid } from '../../domain/id/uuidv7';
+import { matcharOrd } from '../../domain/sok/ordmatchning';
 import { sokIBoken, type Sokunderlag } from '../../domain/sok/sok';
 import { beteckning, omslutning } from '../../domain/verifikat/verifikat';
 import { VYNAMN, type Vy } from '../../ui/vy';
@@ -10,24 +11,107 @@ import { VYNAMN, type Vy } from '../../ui/vy';
 const HOGST = 50;
 
 /**
- * Words people use for a page that its name does not contain.
+ * What each page under Mer is about, in the words someone looking for it
+ * would type.
  *
- * Only for pages under Mer whose name is not what someone looking for it
- * would type: nobody searches for "Filer, import och export" when they
- * want to send a SIE file to the revisor.
+ * The page names say what a page is; these say what is done there and what
+ * it shows - "resultaträkning" is on Rapporter, "inventarier" under
+ * Anläggningar, and nobody searches for "Filer, import och export" when they
+ * want a SIE file for the revisor. Inflected forms need not be listed: the
+ * matching forgives endings (src/domain/sok/ordmatchning.ts).
  */
-const SOKORD: Partial<Record<Vy, readonly string[]>> = {
-  filer: ['sie', 'revisor', 'arkiv'],
-  sakerhetskopia: ['backup', 'kopia'],
-  enhet: ['synk', 'server', 'lösenfras'],
-  konton: ['konto', 'bas'],
-  rapporter: ['resultat', 'balans', 'huvudbok', 'nyckeltal'],
-  moms: ['momsdeklaration', 'skattekonto'],
-  arsbokslut: ['bokslut'],
-  nebilaga: ['deklaration', 'ink1'],
-  bank: ['kontoutdrag', 'avstämning'],
-  forsaljning: ['faktura', 'kvitto', 'kund'],
-  foretag: ['organisationsnummer', 'namn', 'adress'],
+const SOKORD: Record<Vy, readonly string[]> = {
+  attgora: [],
+  kvitton: [],
+  bokfor: [],
+  verifikat: [],
+  mer: [],
+  frikontering: [],
+  forsaljning: [
+    'faktura',
+    'fakturera',
+    'kvitto',
+    'kreditnota',
+    'kund',
+    'sälja',
+    'försäljning',
+  ],
+  moms: [
+    'momsdeklaration',
+    'momsrapport',
+    'deklarera',
+    'skattekonto',
+    'skatteverket',
+    'ingående',
+    'utgående',
+  ],
+  fakturor: [
+    'leverantörsfaktura',
+    'kundfaktura',
+    'obetald',
+    'förfallodag',
+    'betala',
+    'reskontra',
+  ],
+  rapporter: [
+    'rapport',
+    'resultaträkning',
+    'balansräkning',
+    'resultat',
+    'balans',
+    'huvudbok',
+    'nyckeltal',
+    'diagram',
+    'budget',
+    'pdf',
+    'skriva ut',
+    'utskrift',
+  ],
+  bank: ['bank', 'kontoutdrag', 'avstämning', 'stämma av', 'csv'],
+  utland: ['utlandet', 'eu', 'import', 'byggtjänst', 'underentreprenör'],
+  representation: ['lunch', 'middag', 'fika', 'gåva', 'kundmöte'],
+  periodisering: ['bokslut', 'upplupen', 'förutbetald', 'periodisera', 'årsskifte'],
+  fordelning: ['projekt', 'fördela', 'kostnad'],
+  egetkapital: ['uttag', 'insättning', 'årets resultat', 'bokslut'],
+  arsbokslut: ['bokslut', 'årsbokslut', 'årsskifte', 'avsluta året', 'stänga året'],
+  nebilaga: ['deklaration', 'deklarera', 'inkomstdeklaration', 'ink1', 'sru', 'skatt'],
+  anlaggning: [
+    'inventarier',
+    'maskin',
+    'avskrivning',
+    'anläggningstillgång',
+    'prisbasbelopp',
+    'fastighet',
+    'byggnad',
+  ],
+  lager: ['inventering', 'varulager', 'djur', 'lagervärde'],
+  projekt: ['bidrag', 'projektredovisning'],
+  foretag: [
+    'organisationsnummer',
+    'adress',
+    'namn',
+    'bransch',
+    'momsregistrerad',
+    'firma',
+    'förening',
+    'styrelse',
+  ],
+  rakenskapsar: ['år', 'nytt år', 'brutet', 'checklista', 'låsa', 'stänga'],
+  konton: ['konto', 'kontonummer', 'bas'],
+  sakerhetskopia: ['backup', 'säkerhetskopiering', 'kopia', 'återställa', 'icloud'],
+  enhet: ['synk', 'synkning', 'server', 'lösenfras', 'logga in', 'telefon', 'dator'],
+  filer: [
+    'sie',
+    'import',
+    'export',
+    'arkiv',
+    'arkivpaket',
+    'revisor',
+    'zip',
+    'excel',
+    'csv',
+  ],
+  bocker: ['bok', 'byta bok', 'ny bok', 'förening'],
 };
 
 interface Props {
@@ -56,18 +140,13 @@ export function Boksok({
   onVisaVerifikat,
 }: Props) {
   const resultat = useMemo(() => sokIBoken(fraga, underlag), [fraga, underlag]);
-  const sidtraffar = useMemo(() => {
-    const ord = folda(fraga)
-      .split(/\s+/)
-      .filter((del) => del.length > 0);
-    if (ord.length === 0) {
-      return [];
-    }
-    return sidor.filter((vy) => {
-      const text = folda([VYNAMN[vy], ...(SOKORD[vy] ?? [])].join(' '));
-      return ord.every((del) => text.includes(del));
-    });
-  }, [fraga, sidor]);
+  const sidtraffar = useMemo(
+    () =>
+      fraga.trim().length === 0
+        ? []
+        : sidor.filter((vy) => matcharOrd(fraga, [VYNAMN[vy], ...SOKORD[vy]].join(' '))),
+    [fraga, sidor],
+  );
 
   const soker = fraga.trim().length > 0;
   const inget =
@@ -191,8 +270,4 @@ export function Boksok({
       )}
     </div>
   );
-}
-
-function folda(text: string): string {
-  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }

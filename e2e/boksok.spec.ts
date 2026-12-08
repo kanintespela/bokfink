@@ -47,13 +47,24 @@ test('finds a verifikat from Mer and opens it in the list', async ({ page }) => 
   await expect(page.getByLabel('Sök i boken')).toHaveValue('1 211,74');
 });
 
-test('finds a page under Mer by what it is about', async ({ page }) => {
+test('finds a page under Mer by what it is about, in any form', async ({ page }) => {
   await page.goto('/#mer');
-  await page.getByLabel('Sök i boken').fill('backup');
-  await page
-    .getByTestId('boksok-resultat')
-    .getByRole('button', { name: 'Säkerhetskopia' })
-    .click();
+  const falt = page.getByLabel('Sök i boken');
+  const sidor = page.getByTestId('boksok-resultat');
+
+  for (const [fraga, sida] of [
+    ['rapporter', 'Rapporter'],
+    ['resultaträkning', 'Rapporter'],
+    ['säkerhetskopiering', 'Säkerhetskopia'],
+    ['backup', 'Säkerhetskopia'],
+    ['inventarier', 'Anläggningar'],
+  ] as const) {
+    await falt.fill(fraga);
+    await expect(sidor.getByRole('button', { name: sida })).toBeVisible();
+  }
+
+  await falt.fill('säkerhetskopiering');
+  await sidor.getByRole('button', { name: 'Säkerhetskopia' }).click();
   await expect(page).toHaveURL(/#sakerhetskopia$/);
 });
 
