@@ -161,7 +161,22 @@ async function skickaUtkast(
       { cause: orsak },
     );
   }
+  return skickaForslag(db, bocker, json, prova, beroenden);
+}
 
+/**
+ * A suggestion already parsed, checked and sent as a draft with its receipts.
+ *
+ * The MCP server hands the suggestion over as an object rather than a file,
+ * and comes in here; the command line reads the file first.
+ */
+export async function skickaForslag(
+  db: BokfinkDatabase,
+  bocker: Bokforingstillstand,
+  json: unknown,
+  prova: boolean,
+  beroenden: Agentberoenden,
+): Promise<string> {
   const granskat = granskaForslag(json, bocker, beroenden.nyttId(), beroenden.idag());
   const { utkast } = granskat;
 
@@ -225,10 +240,28 @@ async function skickaUtkast(
     await kopplaUnderlag(db, kontext, id, utkast.id);
   }
 
+  await skickaOchKontrollera(db, nya, beroenden);
+
+  return (
+    'Utkastet är skickat. Det syns under Att göra i appen när telefonen har synkat.\n\n' +
+    sammanfattning
+  );
+}
+
+/**
+ * Syncs what was written, and makes sure it reached the server.
+ *
+ * Checked rather than assumed: the sync reports what it sent, and hard rule
+ * 11 wants something that did not arrive to say so. `nya` are the files this
+ * run stored for the first time.
+ */
+export async function skickaOchKontrollera(
+  db: BokfinkDatabase,
+  nya: readonly Sha256[],
+  beroenden: Agentberoenden,
+): Promise<void> {
   await synkaMed(db, beroenden);
 
-  // Checked rather than assumed: the sync reports what it sent, and hard
-  // rule 11 wants a draft that did not arrive to say so.
   const kvar = await osankta(db);
   if (kvar > 0) {
     throw new Error(`${kvar} händelser nådde inte servern. Kör kommandot igen.`);
@@ -241,11 +274,6 @@ async function skickaUtkast(
         'Kör kommandot igen; det som redan finns skickas inte två gånger.',
     );
   }
-
-  return (
-    'Utkastet är skickat. Det syns under Att göra i appen när telefonen har synkat.\n\n' +
-    sammanfattning
-  );
 }
 
 /**
