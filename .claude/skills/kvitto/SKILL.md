@@ -123,6 +123,22 @@ rad om att utkastet ligger under fliken Kvitton i den boken.
 Bilder konverteras till JPEG med längsta sida 2000 px, precis som appens
 kamera gör, och platsinformation i EXIF tas bort. PDF:er skickas oförändrade.
 
+## Underlag till ett bokfört verifikat
+
+Ett verifikat som bokförts utan kvitto kan få det i efterhand, som med *Lägg
+till underlag* i appen. Konteringen ändras inte, men kopplingen går inte att
+ta bort. Visa därför kopplingen och koppla bara efter ett uttryckligt ja.
+
+```bash
+npm run -s agent -- utan-underlag --bok kontera          # verifikat som saknar underlag
+npm run -s agent -- okopplade --bok kontera              # underlag som väntar i appen
+npm run -s agent -- koppla --prova --bok kontera A12 <underlagets id eller fil>
+npm run -s agent -- koppla --bok kontera A12 <underlagets id eller fil>
+```
+
+Samma kommandon finns som MCP-server för Hermes och andra agenter, se
+`server/mcp/README.md`.
+
 ## Om något blir fel
 
 - **Fel i ett utkast som redan skickats:** be ägaren trycka *Ta bort

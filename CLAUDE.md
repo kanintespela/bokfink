@@ -133,7 +133,7 @@ src/data/       Dexie/IndexedDB, repositories, schemamigrationer
 src/features/   UI per funktionsområde (verifikat, moms, fakturor, ...)
 src/ui/         delade komponenter och layout
 src/platform/   kamera, delning, WebAuthn, fil-I/O, notiser — tunna, mockbara omslag
-src/agent/      kommandoradsenhet för kvittoassistenten, körs i Node på en egen server (beslut N)
+src/agent/      kvittoassistenten som kommandorad och MCP-server, körs i Node på en egen server (beslut N, AG)
 ```
 
 Beroenderiktning: `features` → `domain`, `features` → `data`, `data` → `domain`. `agent` är en andra ingång bredvid `features` och får använda `domain`, `data` och `platform`, men aldrig tvärtom.
