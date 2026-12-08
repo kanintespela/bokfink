@@ -15,6 +15,7 @@
     "prebuild": "npm run assets:ocr",
     "preview": "vite preview --host",
     "agent": "vite build --config vite.agent.config.ts --logLevel error && node dist-agent/kontera-agent.mjs",
+    "build:mcp": "vite build --config vite.agent.config.ts --mode mcp --logLevel error",
     "assets:ocr": "node scripts/kopiera-tesseract.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
