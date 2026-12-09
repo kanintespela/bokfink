@@ -86,6 +86,7 @@ Status: ⬜ ej påbörjad · 🟡 pågår · ✅ klar · ⏸️ nedprioriterad
 |---|---|
 | ✅ | Registrering genom ett beslutsträd med BAS K1-konton, med balanskontroll (debet = kredit) i domänen |
 | ✅ | Sökbar kontoplan med egna konton och favoriter |
+| ✅ | Sökning i hela boken överst under Mer: verifikat i alla år på text, belopp, konto och vad kvittot säger, väntande kvitton och utkast, och sidor efter vad de handlar om |
 | ✅ | Sökbara svar med källhänvisad moms, de mest använda först, och kontering som kan ändras före bokföring |
 | ✅ | Kontantmetod och faktureringsmetod |
 | ✅ | Oföränderliga konteringar, annullering, rättelse av beskrivning och datum, obruten nummerserie per serie och år |
@@ -111,6 +112,7 @@ Status: ⬜ ej påbörjad · 🟡 pågår · ✅ klar · ⏸️ nedprioriterad
 | ✅ | Fotografering, beskärning och lagring av kvitton kopplade till verifikationen, och massimport av underlag |
 | 🟡 | On-device OCR som föreslår belopp, moms, datum och leverantör; PDF-fakturor läses som text |
 | ✅ | Kvittoassistent via Claude som skickar konteringsförslag som utkast att granska. Kräver en egen server, se [server/kvittovakt](server/kvittovakt) |
+| ✅ | MCP-server för valfri agent, till exempel Hermes med Anthropic eller OpenAI, eller Claude Code: läser böckerna, hittar verifikat utan underlag, kopplar underlag och lämnar utkast. Bokför aldrig. Se [server/mcp](server/mcp/README.md) |
 | ⏸️ | Bankimport från kontoutdrag (CSV) med avstämning |
 | ⬜ | Körjournal och milersättning |
 
