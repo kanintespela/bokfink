@@ -28,20 +28,34 @@ import {
  * rule 1 before Bokfink saw it. Positive is debet and negative is kredit,
  * the same sign convention every kontering in the app uses.
  */
-const forslagsschema = z.object({
-  datum: z.string(),
-  beskrivning: z.string().trim().min(1, 'Förslaget saknar beskrivning.'),
-  konteringar: z
-    .array(
-      z.object({
-        konto: z.string(),
-        belopp: z.string(),
-        text: z.string().optional(),
-      }),
-    )
-    .min(2, 'Ett verifikat måste ha minst två konteringsrader.'),
-  underlag: z.array(z.string()).min(1, 'Förslaget saknar underlag.'),
-});
+const forslagsschema = z
+  .object({
+    datum: z.string(),
+    beskrivning: z.string().trim().min(1, 'Förslaget saknar beskrivning.'),
+    konteringar: z
+      .array(
+        z.object({
+          konto: z.string(),
+          belopp: z.string(),
+          text: z.string().optional(),
+        }),
+      )
+      .min(2, 'Ett verifikat måste ha minst två konteringsrader.'),
+    underlag: z.array(z.string()).default([]),
+    /**
+     * An annulled verifikat whose receipts the new one takes over, named by id or
+     * beteckning. For a correction: the receipt is already in the books, so it is
+     * linked a second time rather than sent again.
+     */
+    underlagFran: z.string().trim().min(1).optional(),
+  })
+  .refine(
+    (forslag) => forslag.underlag.length > 0 || forslag.underlagFran !== undefined,
+    {
+      message: 'Förslaget saknar underlag.',
+      path: ['underlag'],
+    },
+  );
 
 export interface Granskningsunderlag {
   readonly konton: ReadonlyMap<Kontonummer, Konto>;
@@ -53,6 +67,8 @@ export interface GranskatForslag {
   readonly utkast: Verifikatutkast;
   /** Paths to the files, as the suggestion named them. */
   readonly underlag: readonly string[];
+  /** The annulled verifikat whose receipts the draft takes over, as named. */
+  readonly underlagFran?: string;
   /** Things worth a second look that do not stop the draft. */
   readonly varningar: readonly string[];
 }
@@ -124,7 +140,12 @@ export function granskaForslag(
   }
   kontrolleraBokforingsbart(ar, dag, paverkarMomsdeklarationen(konteringar));
 
-  return { utkast, underlag: forslag.underlag, varningar: dubbletter(utkast, bocker) };
+  return {
+    utkast,
+    underlag: forslag.underlag,
+    ...(forslag.underlagFran === undefined ? {} : { underlagFran: forslag.underlagFran }),
+    varningar: dubbletter(utkast, bocker),
+  };
 }
 
 /**

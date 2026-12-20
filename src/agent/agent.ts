@@ -10,7 +10,12 @@ import type { BokfinkDatabase } from '../data/db';
 import { sparaUtkast, type Skrivkontext } from '../data/kommandon';
 import { osankta, synka, type Krypto, type Synktransport } from '../data/synk';
 import { kopplaUnderlag, sparaUnderlag } from '../data/underlag';
-import { forberedUnderlag, underlagsnamn, type Bildkodare } from './fil';
+import {
+  forberedUnderlag,
+  underlagsnamn,
+  type Bildkodare,
+  type ForberettUnderlag,
+} from './fil';
 import { granskaForslag, type GranskatForslag } from './forslag';
 import { STANDARD_BOKPROFIL, type Bokprofil } from '../domain/bok/bokprofil';
 import { tolkaBokbeskrivning } from '../domain/bok/bokbeskrivning';
@@ -18,6 +23,7 @@ import { beskrivLage, sok } from './lage';
 import {
   kopplaTillVerifikat,
   okoppladeUnderlagText,
+  underlagAttArva,
   verifikatUtanUnderlag,
 } from './koppling';
 
@@ -236,7 +242,10 @@ export async function skickaForslag(
   const granskat = granskaForslag(json, bocker, beroenden.nyttId(), beroenden.idag());
   const { utkast } = granskat;
 
-  const filer = [];
+  const filer: (ForberettUnderlag & {
+    readonly sha256: Sha256;
+    readonly kalla: string;
+  })[] = [];
   for (const [index, fil] of granskat.underlag.entries()) {
     const forberedd = await forberedUnderlag(
       fil,
@@ -266,7 +275,26 @@ export async function skickaForslag(
     filer.push({ ...forberedd, sha256, kalla: fil });
   }
 
-  const sammanfattning = beskrivForslag(granskat, bocker.konton, filer);
+  // A correction takes the receipts of the verifikat it replaces; they are
+  // already stored, so they are linked and not sent.
+  const arvt =
+    granskat.underlagFran === undefined
+      ? undefined
+      : underlagAttArva(bocker, granskat.underlagFran);
+  // The same receipt named twice - once by path and once by inheritance - is one link.
+  const arvda = (arvt?.underlag ?? []).filter(
+    (post) => !filer.some((fil) => fil.sha256 === post.sha256),
+  );
+
+  const sammanfattning = [
+    beskrivForslag(granskat, bocker.konton, filer),
+    ...(arvt === undefined
+      ? []
+      : arvda.map(
+          (post) =>
+            `  underlag ${post.filnamn} (tas över från ${beteckning(arvt.verifikat)}, skickas inte igen)\n`,
+        )),
+  ].join('');
   if (prova) {
     return `Förslaget håller. Inget har skickats.\n\n${sammanfattning}`;
   }
@@ -292,7 +320,7 @@ export async function skickaForslag(
     underlagIdn.push(underlag.id);
   }
   await sparaUtkast(db, kontext, utkast);
-  for (const id of underlagIdn) {
+  for (const id of [...underlagIdn, ...arvda.map((post) => post.id)]) {
     await kopplaUnderlag(db, kontext, id, utkast.id);
   }
 

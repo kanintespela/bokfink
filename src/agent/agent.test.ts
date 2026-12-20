@@ -3,15 +3,27 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { uuidv7, type Uuid } from '../domain/id/uuidv7';
-import { skapaKonto } from '../domain/konto/konto';
+import { ore } from '../domain/belopp/ore';
+import { kontonummer, skapaKonto } from '../domain/konto/konto';
 import { skapaRakenskapsar } from '../domain/rakenskapsar/rakenskapsar';
 import { datum } from '../domain/tid/datum';
 import { verifikatserie } from '../domain/verifikat/serie';
+import { skapaUtkast } from '../domain/verifikat/verifikat';
 import { lasLogg, lasTillstand } from '../data/bokforing';
 import { BokfinkDatabase } from '../data/db';
-import { bokforUtkast, skrivKonto, skrivRakenskapsar } from '../data/kommandon';
+import {
+  annulleraVerifikat,
+  bokforUtkast,
+  skrivKonto,
+  skrivRakenskapsar,
+} from '../data/kommandon';
 import { synka, type Fjarrpost, type Krypto, type Synktransport } from '../data/synk';
-import { lasFil, okoppladeUnderlag, sparaUnderlag } from '../data/underlag';
+import {
+  kopplaUnderlag,
+  lasFil,
+  okoppladeUnderlag,
+  sparaUnderlag,
+} from '../data/underlag';
 import { hashaFil } from '../platform/hash';
 import { synkkrypto } from '../platform/synkkrypto';
 import { korAgent, tolkaKommando, type Agentberoenden } from './agent';
@@ -206,6 +218,100 @@ describe('the receipt assistant’s device', () => {
     expect(
       (await lasTillstand(telefonen)).underlag.get(underlag.id)?.verifikat,
     ).toHaveLength(1);
+  });
+
+  describe('a correction that takes over the receipt of an annulled verifikat', () => {
+    const rattelse = (fran: string) =>
+      JSON.stringify({
+        datum: '2026-09-12',
+        beskrivning: 'Foder, Lantmännen (rättat)',
+        konteringar: [
+          { konto: '4010', belopp: '400,00' },
+          { konto: '2640', belopp: '100,00' },
+          { konto: '2013', belopp: '-500,00' },
+        ],
+        underlagFran: fran,
+      });
+
+    /** A booked A1 with a receipt, as the phone leaves it. */
+    const bokfordMedKvitto = async () => {
+      const { underlag } = await sparaUnderlag(telefonen, kontext('telefonen'), {
+        sha256: await hashaFil(KODAD),
+        mime: 'image/jpeg',
+        filnamn: 'kvitto.jpg',
+        data: KODAD,
+      });
+      const original = await bokforUtkast(
+        telefonen,
+        kontext('telefonen'),
+        skapaUtkast({
+          id: nyttId(),
+          datum: datum('2026-09-04'),
+          beskrivning: 'Foder, Lantmännen',
+          konteringar: [
+            { konto: kontonummer('4010'), belopp: ore(40000) },
+            { konto: kontonummer('2640'), belopp: ore(10000) },
+            { konto: kontonummer('2013'), belopp: ore(-50000) },
+          ],
+        }),
+        verifikatserie('A'),
+      );
+      await kopplaUnderlag(telefonen, kontext('telefonen'), underlag.id, original.id);
+      return { underlag, original };
+    };
+
+    it('links the receipt already in the books instead of sending it again', async () => {
+      const { underlag, original } = await bokfordMedKvitto();
+      await annulleraVerifikat(
+        telefonen,
+        kontext('telefonen'),
+        original,
+        datum('2026-09-12'),
+      );
+      await synka(telefonen, server, krypto, 'telefonen', { hasha: hashaFil });
+      filer.set('/tmp/rattelse.json', rattelse('A1'));
+
+      const prov = await kor(['utkast', '--prova', '/tmp/rattelse.json']);
+      expect(prov).toContain('tas över från A1');
+
+      const svar = await kor(['utkast', '/tmp/rattelse.json']);
+      expect(svar).toContain('Utkastet är skickat');
+      await synka(telefonen, server, krypto, 'telefonen', { hasha: hashaFil });
+
+      const tillstand = await lasTillstand(telefonen);
+      const [utkast] = [...tillstand.utkast.values()];
+      // One file, now on the original, its reversal and the new draft.
+      expect(tillstand.underlag.size).toBe(1);
+      expect(tillstand.underlag.get(underlag.id)?.verifikat).toHaveLength(3);
+      expect(tillstand.underlag.get(underlag.id)?.verifikat).toContain(utkast?.id);
+    });
+
+    it('refuses a verifikat that has not been annulled', async () => {
+      await bokfordMedKvitto();
+      await synka(telefonen, server, krypto, 'telefonen', { hasha: hashaFil });
+      filer.set('/tmp/rattelse.json', rattelse('A1'));
+
+      await expect(kor(['utkast', '/tmp/rattelse.json'])).rejects.toThrow(
+        'A1 är inte annullerat',
+      );
+    });
+
+    it('refuses to hand the same receipt to a second correction', async () => {
+      const { original } = await bokfordMedKvitto();
+      await annulleraVerifikat(
+        telefonen,
+        kontext('telefonen'),
+        original,
+        datum('2026-09-12'),
+      );
+      await synka(telefonen, server, krypto, 'telefonen', { hasha: hashaFil });
+      filer.set('/tmp/rattelse.json', rattelse('A1'));
+
+      await kor(['utkast', '/tmp/rattelse.json']);
+      await expect(kor(['utkast', '/tmp/rattelse.json'])).rejects.toThrow(
+        'kvitto.jpg används redan av ett utkast',
+      );
+    });
   });
 
   /*

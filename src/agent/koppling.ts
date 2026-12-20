@@ -3,6 +3,7 @@ import type { Bokforingstillstand } from '../domain/handelse/handelse';
 import type { Uuid } from '../domain/id/uuidv7';
 import { omfattar } from '../domain/rakenskapsar/rakenskapsar';
 import type { Datum } from '../domain/tid/datum';
+import { annulleradeId, arFrigjort } from '../domain/underlag/frigjort';
 import { arOkopplat, type Sha256, type Underlag } from '../domain/underlag/underlag';
 import {
   arAnnullering,
@@ -309,4 +310,54 @@ function nyastForst(
 
 function kb(byte: number): string {
   return `${Math.max(1, Math.round(byte / 1024))} kB`;
+}
+
+/**
+ * The receipts of an annulled verifikat, for the verifikat that replaces it.
+ *
+ * A correction is an annulment followed by a new booking, and the receipt is
+ * the same one: the event did not change, only how it was entered. So nothing
+ * is sent again - the file already in the books is linked a second time, as
+ * the app does for Ändra. Refused unless the verifikat really is annulled and
+ * every receipt is still free (see arFrigjort), so the same receipt cannot
+ * quietly back two live bookings.
+ */
+export function underlagAttArva(
+  bocker: Pick<Bokforingstillstand, 'verifikat' | 'utkast' | 'underlag'>,
+  onskat: string,
+): { readonly verifikat: BokfortVerifikat; readonly underlag: readonly Underlag[] } {
+  const verifikat = hittaVerifikat(bocker, onskat);
+  const annullerade = annulleradeId(bocker.verifikat);
+  if (!annullerade.has(verifikat.id)) {
+    throw new Error(
+      `${beteckning(verifikat)} är inte annullerat. Annullera det i appen (Ändra) först; ` +
+        'då går dess underlag att ta över. Inget skickades.',
+    );
+  }
+  const underlag = [...bocker.underlag.values()].filter((post) =>
+    post.verifikat.includes(verifikat.id),
+  );
+  if (underlag.length === 0) {
+    throw new Error(
+      `${beteckning(verifikat)} har inget underlag att ta över. Ange en fil i stället. ` +
+        'Inget skickades.',
+    );
+  }
+  for (const post of underlag) {
+    if (!arFrigjort(post, bocker.verifikat, annullerade)) {
+      const agare = post.verifikat
+        .filter(
+          (id) =>
+            !annullerade.has(id) && bocker.verifikat.get(id)?.annullerar === undefined,
+        )
+        .map((id) => {
+          const annat = bocker.verifikat.get(id);
+          return annat === undefined ? 'ett utkast' : beteckning(annat);
+        });
+      throw new Error(
+        `${post.filnamn} används redan av ${agare.join(' och ')}. Inget skickades.`,
+      );
+    }
+  }
+  return { verifikat, underlag };
 }

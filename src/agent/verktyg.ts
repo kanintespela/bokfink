@@ -202,7 +202,7 @@ export function bokfinksVerktyg(beroenden: Verktygsberoenden): readonly Verktyg[
     definiera({
       namn: 'skapa_utkast',
       beskrivning:
-        'Lämnar ett konteringsförslag som utkast i appen, med underlaget kopplat. Ägaren bokför det själv. Förslaget kontrolleras mot boken: kontona ska finnas, verifikatet balansera och perioden vara öppen. Kör först med prova=true och visa förslaget; skicka med prova=false bara efter ägarens uttryckliga ja. Ett underlag som redan hör till ett verifikat eller utkast vägras.',
+        'Lämnar ett konteringsförslag som utkast i appen, med underlaget kopplat. Ägaren bokför det själv. Förslaget kontrolleras mot boken: kontona ska finnas, verifikatet balansera och perioden vara öppen. Kör först med prova=true och visa förslaget; skicka med prova=false bara efter ägarens uttryckliga ja. Ett underlag som redan hör till ett verifikat eller utkast vägras, utom när det hör till ett annullerat verifikat: ange då underlagFran, så tas det över av rättelsen.',
       indata: z.object({
         bok,
         forslag: z.object({
@@ -228,8 +228,16 @@ export function bokfinksVerktyg(beroenden: Verktygsberoenden): readonly Verktyg[
             .min(2),
           underlag: z
             .array(z.string())
-            .min(1)
-            .describe('Sökvägar till kvittots bild eller PDF på den här datorn.'),
+            .default([])
+            .describe(
+              'Sökvägar till kvittots bild eller PDF på den här datorn. Utelämnas när underlagFran anges.',
+            ),
+          underlagFran: z
+            .string()
+            .optional()
+            .describe(
+              'För en rättelse: det annullerade verifikat (id eller beteckning, t.ex. A42) vars underlag det nya utkastet tar över. Underlaget finns redan i boken och kopplas en gång till; det skickas inte igen. Kräver att verifikatet är annullerat i appen (Ändra) och att underlaget inte används av något levande verifikat eller utkast.',
+            ),
         }),
         prova,
       }),
