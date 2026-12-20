@@ -12,7 +12,9 @@ import {
 } from '../domain/rakenskapsar/rakenskapsar';
 import { datum } from '../domain/tid/datum';
 import { verifikatserie } from '../domain/verifikat/serie';
+import { sha256 } from '../domain/underlag/underlag';
 import { beteckning, skapaUtkast } from '../domain/verifikat/verifikat';
+import { kopplaUnderlag, sparaUnderlag, underlagForVerifikat } from './underlag';
 import { lasTillstand, skyddaBokfordaVerifikat } from './bokforing';
 import { tillampaMall } from '../domain/mall/konteringsmall';
 import { BokfinkDatabase } from './db';
@@ -369,6 +371,30 @@ describe('kommandon', () => {
     // Both stay in the books; the pair nets to nothing.
     const tillstand = await lasTillstand(db);
     expect(tillstand.verifikat.size).toBe(2);
+  });
+
+  it('links the original evidence to the annulment as well', async () => {
+    const A = verifikatserie('A');
+    const original = await bokforUtkast(db, kontext, utkast('2026-01-09'), A);
+    const { underlag } = await sparaUnderlag(db, kontext, {
+      data: new Uint8Array([1, 2, 3]),
+      sha256: sha256('b'.repeat(64)),
+      mime: 'image/jpeg',
+      filnamn: 'kvitto.jpg',
+    });
+    await kopplaUnderlag(db, kontext, underlag.id, original.id);
+
+    const annullering = await annulleraVerifikat(
+      db,
+      kontext,
+      original,
+      datum('2026-02-01'),
+    );
+
+    const lank = await underlagForVerifikat(db, annullering.id);
+    expect(lank.map((post) => post.id)).toEqual([underlag.id]);
+    // Still the original's too: one file, two verifikat.
+    expect((await underlagForVerifikat(db, original.id)).length).toBe(1);
   });
 
   it('remembers which series this device uses', async () => {

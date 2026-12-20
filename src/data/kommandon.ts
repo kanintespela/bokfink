@@ -19,6 +19,7 @@ import {
   type Rakenskapsar,
 } from '../domain/rakenskapsar/rakenskapsar';
 import type { Datum } from '../domain/tid/datum';
+import type { Underlag } from '../domain/underlag/underlag';
 import { nastaVerifikationsnummer, type Verifikatserie } from '../domain/verifikat/serie';
 import {
   annullera,
@@ -34,7 +35,12 @@ import { lasLogg, lasTillstand, tillampa, type VerifikatRad } from './bokforing'
 import type { BokfinkDatabase } from './db';
 import { newIdentifier } from './id';
 import { systemklocka } from '../platform/klocka';
-import { PROJEKT_TABLE, RAKENSKAPSAR_TABLE, VERIFIKAT_TABLE } from './schema';
+import {
+  PROJEKT_TABLE,
+  RAKENSKAPSAR_TABLE,
+  UNDERLAG_TABLE,
+  VERIFIKAT_TABLE,
+} from './schema';
 
 /**
  * What every command needs before it can write to the log: which device is
@@ -529,7 +535,30 @@ export async function annulleraVerifikat(
     datum,
     ...(beskrivning === undefined ? {} : { beskrivning }),
   });
-  return bokforUtkast(db, kontext, utkast, original.serie);
+  const annullering = await bokforUtkast(db, kontext, utkast, original.serie);
+
+  /*
+   * The reversal shares the original's evidence. The receipt documents the
+   * event both entries are about, and an underlag may belong to several
+   * verifikat, so nothing is moved or copied - the same file is linked a
+   * second time. Linked here rather than through ./underlag, which imports
+   * this module. BFL 5 kap. 6 § asks for a verifikation behind every entry,
+   * and a reversal without one would show up as missing it.
+   */
+  const underlag = await db
+    .table<Underlag, Uuid>(UNDERLAG_TABLE)
+    .where('verifikat')
+    .equals(original.id)
+    .toArray();
+  for (const post of underlag) {
+    await tillampa(db, {
+      ...huvud(kontext),
+      typ: 'underlag.kopplat',
+      underlagId: post.id,
+      verifikatId: annullering.id,
+    });
+  }
+  return annullering;
 }
 
 /** The highest number handed out in a series within a fiscal year. */
