@@ -86,6 +86,7 @@ import {
   mimeAvFilnamn,
   planeraUnderlagsimport,
 } from '../domain/underlag/underlagsimport';
+import { annulleradeId, arFrigjort } from '../domain/underlag/frigjort';
 import type { Underlag } from '../domain/underlag/underlag';
 import { tolkaKvitto, type Kvittoforslag } from '../domain/underlag/kvittotolkning';
 import { foreslaMallForText } from '../domain/mall/kvittomall';
@@ -492,12 +493,21 @@ export function Bokfink({ db, bokval }: { db: BokfinkDatabase; bokval: Bokval })
   const [formularnyckel, setFormularnyckel] = useState(0);
 
   const hamta = useCallback(async (): Promise<Laddat> => {
-    const [tillstand, anvandning, sparadSerie, kvitton] = await Promise.all([
+    const [tillstand, anvandning, sparadSerie, okopplade] = await Promise.all([
       lasTillstand(db),
       mallanvandning(db),
       serieForEnhet(db),
       okoppladeUnderlag(db),
     ]);
+    // A receipt whose entry was annulled is free to document the entry that
+    // replaces it, so it is offered again beside the ones nobody has used.
+    const annullerade = annulleradeId(tillstand.verifikat);
+    const kvitton = [
+      ...okopplade,
+      ...[...tillstand.underlag.values()].filter((post) =>
+        arFrigjort(post, tillstand.verifikat, annullerade),
+      ),
+    ].sort((a, b) => a.tillagd.localeCompare(b.tillagd));
 
     const idag = systemklocka().idag();
     const backupSenast = await db.getMeta<string>('backup.senast');
